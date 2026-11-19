@@ -24,7 +24,8 @@ export default function PayPayoutButton({
   const [open, setOpen] = useState(false);
   const [method, setMethod] = useState<(typeof METHODS)[number]["value"]>("BANK_TRANSFER");
   const [reference, setReference] = useState("");
-  const [paidAt, setPaidAt] = useState(() => new Date().toISOString().slice(0, 10));
+  // Today in the admin's own time zone; toISOString would give UTC's date.
+  const [paidAt, setPaidAt] = useState(() => new Date().toLocaleDateString("en-CA"));
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -34,7 +35,10 @@ export default function PayPayoutButton({
     setBusy(true);
     setErr("");
     try {
-      await mutate(`/api/admin/payouts/${payoutId}/pay`, { body: { method, reference, paidAt, notes } });
+      // A bare date parses as midnight UTC, which is the previous evening in
+      // Canada and showed as the wrong day. Noon UTC is the same date in every
+      // Canadian zone.
+      await mutate(`/api/admin/payouts/${payoutId}/pay`, { body: { method, reference, paidAt: `${paidAt}T12:00:00Z`, notes } });
       setOpen(false);
       router.refresh();
     } catch (e) {
