@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { syncPayouts } from "@/lib/payouts";
 
 type Tx = Prisma.TransactionClient;
 
@@ -49,6 +50,8 @@ export async function settleInvoice(tx: Tx, invoiceId: string): Promise<{ paidCe
     if (inv.order.status === "PENDING") {
       await tx.order.update({ where: { id: inv.order.id }, data: { status: "PAID" } });
     }
+    // The money has arrived; a supplier whose goods have too is now owed.
+    await syncPayouts(tx, inv.order.id);
   }
   return { paidCents, settled };
 }

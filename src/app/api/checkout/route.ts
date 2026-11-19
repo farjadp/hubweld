@@ -5,6 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { notifyUsers } from "@/lib/push";
 import { getOrCreateCart, cartTotals } from "@/lib/cart";
 import { sendOrderReceivedToBuyer, sendOrderAlertToOps, sendOrderAlertToSupplier } from "@/lib/order-emails";
+import { takeStock, StockError } from "@/lib/orders";
+import { createPayouts } from "@/lib/payouts";
 
 const schema = z.object({
   name: z.string().min(2),
@@ -40,37 +42,51 @@ export async function POST(req: Request) {
   // Tax is a function of the destination province, not a flat rate.
   const totals = cartTotals(items, { country: d.country, region: d.region });
 
-  const order = await prisma.$transaction(async (tx) => {
-    const o = await tx.order.create({
-      data: {
-        buyerId: me.id,
-        // No gateway is connected, so nothing has been charged. Every order
-        // starts PENDING and is settled by the team contacting the buyer.
-        status: "PENDING",
-        paymentMethod: d.paymentMethod,
-        subtotalCents: totals.subtotalCents,
-        shippingCents: totals.shippingCents,
-        taxCents: totals.taxCents,
-        totalCents: totals.totalCents,
-        shipName: d.name, shipCompany: d.company, shipAddress: d.address,
-        shipCity: d.city, shipRegion: d.region, shipPostal: d.postal,
-        shipCountry: d.country, shipPhone: d.phone, notes: d.notes,
-        items: {
-          create: items.map((i) => ({
-            productId: i.productId, supplierId: i.supplierId,
-            nameSnapshot: i.name, priceCents: i.priceCents, quantity: i.quantity,
-          })),
+  // A product pulled from sale after it went into the cart must not be sold.
+  const unavailable = cart.items.find((i) => i.product.status !== "ACTIVE");
+  if (unavailable) return NextResponse.json({ error: `${unavailable.product.name} is no longer available` }, { status: 400 });
+
+  let order;
+  try {
+    order = await prisma.$transaction(async (tx) => {
+      const o = await tx.order.create({
+        data: {
+          buyerId: me.id,
+          // No gateway is connected, so nothing has been charged. Every order
+          // starts PENDING and is settled by the team contacting the buyer.
+          status: "PENDING",
+          paymentMethod: d.paymentMethod,
+          subtotalCents: totals.subtotalCents,
+          shippingCents: totals.shippingCents,
+          taxCents: totals.taxCents,
+          totalCents: totals.totalCents,
+          shipName: d.name, shipCompany: d.company, shipAddress: d.address,
+          shipCity: d.city, shipRegion: d.region, shipPostal: d.postal,
+          shipCountry: d.country, shipPhone: d.phone, notes: d.notes,
+          items: {
+            create: items.map((i) => ({
+              productId: i.productId, supplierId: i.supplierId,
+              nameSnapshot: i.name, priceCents: i.priceCents, quantity: i.quantity,
+            })),
+          },
         },
-      },
     });
-    // decrement stock
-    for (const i of items) {
-      await tx.product.update({ where: { id: i.productId }, data: { stock: { decrement: i.quantity } } });
-    }
+    // The check above is a friendly early answer; this guarded write is what
+    // actually stops two buyers taking the last unit.
+    await takeStock(tx, items, { requireActive: true });
+    // What HubWeld will owe each supplier once the buyer has paid. Shop
+    // orders carry no commission (docs/specs/commission.md §2).
+    await createPayouts(tx, o.id);
     // clear cart
     await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
     return o;
-  });
+    });
+  } catch (e) {
+    if (e instanceof StockError) {
+      return NextResponse.json({ error: `Insufficient stock for ${e.productName}` }, { status: 409 });
+    }
+    throw e;
+  }
 
   // Notify buyer, the team who must make the promised call, and each supplier.
   // Awaited so failures are logged in the request, but sendMailSafe never

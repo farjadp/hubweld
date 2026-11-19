@@ -79,7 +79,8 @@ export type CartItemDto = {
 
 export type OrderItemDto = {
   id: string;
-  productId: string;
+  /** Null for quoted or auction lines that are not catalogue products. */
+  productId: string | null;
   name: string;
   priceCents: number;
   quantity: number;

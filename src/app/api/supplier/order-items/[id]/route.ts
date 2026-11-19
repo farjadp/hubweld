@@ -4,7 +4,8 @@ import { getCurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
 import { notifyUsers } from "@/lib/push";
 import { orderReference } from "@/lib/api-dto";
-import { restoreStockFor, orderStatusFromItems } from "@/lib/orders";
+import { restoreStockFor, orderStatusFromItems, takeStock, StockError } from "@/lib/orders";
+import { syncPayouts } from "@/lib/payouts";
 
 const schema = z.object({ status: z.enum(["PENDING", "FULFILLED", "CANCELLED"]) });
 
@@ -33,34 +34,46 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     return NextResponse.json({ error: "This order is already complete" }, { status: 400 });
   }
 
-  await prisma.$transaction(async (tx) => {
-    await tx.orderItem.update({ where: { id: item.id }, data: { status: next } });
-
-    // Cancelling a line releases its units; un-cancelling takes them again.
-    if (next === "CANCELLED" && item.status !== "CANCELLED") {
-      await restoreStockFor(tx, [item]);
-    } else if (item.status === "CANCELLED" && next !== "CANCELLED") {
-      await tx.product.update({
-        where: { id: item.productId },
-        data: { stock: { decrement: item.quantity } },
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.orderItem.update({
+        where: { id: item.id },
+        // Shipping starts the payout hold clock; walking it back stops it.
+        data: { status: next, fulfilledAt: next === "FULFILLED" ? new Date() : null },
       });
-    }
 
-    // Roll the order status up from its items. A cancelled line used to block
-    // this forever, leaving a shipped order stuck at PENDING.
-    const siblings = await tx.orderItem.findMany({
-      where: { orderId: item.orderId },
-      select: { status: true },
-    });
-    const rolled = orderStatusFromItems(siblings.map((s) => s.status));
-    if (rolled) {
-      const order = await tx.order.findUnique({ where: { id: item.orderId }, select: { status: true } });
-      // Never walk back a finished order.
-      if (order && order.status !== "COMPLETED" && order.status !== rolled) {
-        await tx.order.update({ where: { id: item.orderId }, data: { status: rolled } });
+      // Cancelling a line releases its units; un-cancelling takes them again,
+      // and only if they are still there.
+      if (next === "CANCELLED" && item.status !== "CANCELLED") {
+        await restoreStockFor(tx, [item]);
+      } else if (item.status === "CANCELLED" && next !== "CANCELLED") {
+        await takeStock(tx, [{ productId: item.productId, quantity: item.quantity, name: item.nameSnapshot }]);
       }
+
+      // Roll the order status up from its items. A cancelled line used to block
+      // this forever, leaving a shipped order stuck at PENDING.
+      const siblings = await tx.orderItem.findMany({
+        where: { orderId: item.orderId },
+        select: { status: true },
+      });
+      const rolled = orderStatusFromItems(siblings.map((s) => s.status));
+      if (rolled) {
+        const order = await tx.order.findUnique({ where: { id: item.orderId }, select: { status: true } });
+        // Never walk back a finished order.
+        if (order && order.status !== "COMPLETED" && order.status !== rolled) {
+          await tx.order.update({ where: { id: item.orderId }, data: { status: rolled } });
+        }
+      }
+
+      // A cancelled line lowers the payout; a shipped one moves it toward DUE.
+      await syncPayouts(tx, item.orderId);
+    });
+  } catch (e) {
+    if (e instanceof StockError) {
+      return NextResponse.json({ error: `Not enough stock left to restore ${e.productName}` }, { status: 409 });
     }
-  });
+    throw e;
+  }
 
   if (parent && (next === "FULFILLED" || next === "CANCELLED")) {
     notifyUsers(parent.buyerId, {

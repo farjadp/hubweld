@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
+import { syncPayouts } from "@/lib/payouts";
 
 /**
  * Buyer confirms receipt, closing the order.
@@ -36,6 +37,10 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
     );
   }
 
-  await prisma.order.update({ where: { id: order.id }, data: { status: "COMPLETED" } });
+  await prisma.$transaction(async (tx) => {
+    await tx.order.update({ where: { id: order.id }, data: { status: "COMPLETED" } });
+    // The goods have arrived; if the money has too, the suppliers are owed.
+    await syncPayouts(tx, order.id);
+  });
   return NextResponse.json({ ok: true });
 }
