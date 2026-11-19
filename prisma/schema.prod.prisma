@@ -41,6 +41,8 @@ model User {
   blocking      UserBlock[] @relation("Blocker")
   blockedBy     UserBlock[] @relation("Blocked")
   paymentsRecorded Payment[] @relation("PaymentRecorder")
+  payouts       SupplierPayout[] @relation("SupplierPayouts")
+  payoutsRecorded SupplierPayout[] @relation("PayoutRecorder")
 }
 
 model WelderProfile {
@@ -207,9 +209,24 @@ model Order {
   shipCountry   String   @default("US")
   shipPhone     String   @default("")
   notes         String   @default("")
+  // Where the order came from: the shop cart, an awarded request, a won auction.
+  source        String   @default("CART") // CART | REQUEST | AUCTION
+  sourceId      String?
+  // Auction winners confirm delivery details before ops invoices.
+  buyerConfirmedAt DateTime?
+  // Fees, copied from the rate settings when the order is created and never
+  // recalculated, so a later rate change cannot alter an existing order.
+  // See docs/specs/commission.md.
+  commissionBps     Int @default(0) // seller side, deducted from payouts
+  commissionCents   Int @default(0)
+  buyerPremiumBps   Int @default(0)
+  buyerPremiumCents Int @default(0) // included in totalCents
   createdAt     DateTime @default(now())
   items         OrderItem[]
   invoices      Invoice[]
+  payouts       SupplierPayout[]
+
+  @@index([source, sourceId])
 }
 
 // ============ Invoicing ============
@@ -265,13 +282,54 @@ model OrderItem {
   id           String   @id @default(cuid())
   orderId      String
   order        Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  productId    String
+  // Null for quoted or auction lines that are not catalogue products.
+  productId    String?
   supplierId   String
   supplier     User     @relation("SupplierItems", fields: [supplierId], references: [id])
   nameSnapshot String
   priceCents   Int
   quantity     Int
   status       String   @default("PENDING") // PENDING | FULFILLED | CANCELLED
+  // When the supplier marked it shipped; starts the payout clock.
+  fulfilledAt  DateTime?
+}
+
+// What HubWeld owes one supplier for one order, and when it was paid.
+// The buyer pays HubWeld; this is the other half of the ledger. Rows are
+// financial records, so deleting an order or a user must not erase them.
+model SupplierPayout {
+  id              String    @id @default(cuid())
+  orderId         String
+  order           Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  supplierId      String
+  supplier        User      @relation("SupplierPayouts", fields: [supplierId], references: [id], onDelete: Restrict)
+  goodsCents      Int       // the supplier's live (not cancelled) lines
+  freightCents    Int       @default(0) // freight the supplier priced and ships
+  grossCents      Int       // goods + freight
+  commissionCents Int       @default(0)
+  netCents        Int       // gross - commission: what HubWeld sends
+  status          String    @default("ON_HOLD") // ON_HOLD | DUE | PAID | CANCELLED
+  dueAt           DateTime?
+  paidAt          DateTime?
+  method          String    @default("") // BANK_TRANSFER | EXCHANGE | OTHER
+  reference       String    @default("")
+  notes           String    @default("")
+  recordedById    String?
+  recordedBy      User?     @relation("PayoutRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([orderId, supplierId])
+  @@index([status, dueAt])
+  @@index([supplierId])
+}
+
+// Fixed-window counters for rate limiting (login, sign-up, quotes, bids).
+// In the database so limits hold across instances and restarts.
+model RateLimit {
+  key         String   @id // e.g. "login:email@example.com"
+  windowStart DateTime
+  count       Int      @default(0)
 }
 
 // ============ Blog ============
