@@ -1,6 +1,6 @@
 # Spec: Commission, buyer's premium and supplier payouts
 
-Status: draft for review · 2026-11-19
+Status: groundwork built on `feat/commission-payouts` (2026-11-19); the request and auction flows that charge fees come next
 Used by: [request-board.md](request-board.md), [surplus-auction.md](surplus-auction.md)
 Decision (Farjad, 2026-11-19): HubWeld takes a commission on these flows.
 
@@ -33,9 +33,9 @@ The rates are business settings, not constants in the code:
 | `COMMISSION_REQUEST_BPS` | seller commission on Request Board orders, in basis points (500 = 5%) | `0` |
 | `COMMISSION_AUCTION_SELLER_BPS` | seller commission on auction orders | `0` |
 | `BUYER_PREMIUM_AUCTION_BPS` | buyer's premium on auction orders | `0` |
-| `COMMISSION_MIN_CENTS` | minimum seller commission per order, when the rate is above 0 | `0` |
 
-- The settings are read through `src/lib/commission.ts` (`commissionRates()`), the same way `currency.ts` reads `FX_RATE_*`.
+- The settings are read through `src/lib/commission.ts` (`feeRates()`), the same way `currency.ts` reads `FX_RATE_*`. A value that is not a whole number from 0 to 5000 is logged and treated as 0.
+- **Built without a minimum commission.** A minimum would also have to be copied onto each order to stay stable when a line is cancelled; add it then if it is ever needed.
 - A default of 0 means nothing is charged until Farjad sets the rates on Railway. Shipping the code and switching on the fees are separate steps.
 - **The rate is copied onto the order when the order is created.** A later rate change never alters an existing order, invoice or payout. This is the one rule that must not be broken.
 - Basis points are integers, so there is no float arithmetic on money. Round with `Math.round` once per order, never per line.
@@ -96,7 +96,7 @@ tax        = round((goods + freight + premium) × taxRate)        // taxQuoteFor
 totalCents = goods + freight + premium + tax                     // what the buyer is invoiced
 
 gross      = goods + freight                                     // the supplier's side
-commission = max(round(goods × commissionBps / 10 000), COMMISSION_MIN_CENTS if bps > 0)
+commission = min(goods, round(goods × commissionBps / 10 000))
 net        = gross − commission                                  // what HubWeld pays the supplier
 ```
 
@@ -111,9 +111,9 @@ ON_HOLD ──(order PAID and the supplier's lines FULFILLED and buyer confirmed
    └──(order cancelled before payout)──► CANCELLED
 ```
 
-- The payout row is created with the order, as ON_HOLD. The supplier can see what it will receive from day one.
+- The payout row is created with the order, as ON_HOLD. The supplier can see what it will receive from day one. **Shop (cart) orders get payout rows too**, with commission 0, so the ledger covers every order placed from now on. Orders placed before this change have no rows and are settled as before; the admin order page says so.
 - It moves to DUE only when **both** the money has arrived (order PAID) and the goods have arrived. "Arrived" means the buyer confirmed receipt (`api/orders/[id]/receive`), or 7 days passed after the supplier marked its lines fulfilled with no dispute. This protects HubWeld from paying out on a sale that will be refunded.
-- The transition is done in `src/lib/payouts.ts: refreshPayoutStatus(tx, orderId)`, called from `settleInvoice`, the supplier fulfil route and the receive route, plus the hourly cron for the 7-day rule.
+- The transition is done in `src/lib/payouts.ts: syncPayouts(tx, orderId)`, called from `settleInvoice`, the supplier fulfil route, the receive route and the order cancel route, plus the hourly cron (`/api/cron/payouts`) for the 7-day rule. "Paid" means the order has an invoice with status PAID, not the order status, because a Net 30 order can ship before it is paid.
 - **Cancelling an order** with payouts still ON_HOLD or DUE marks them CANCELLED. After a payout is PAID, the order can only be cancelled by an admin, who must enter a reason, and the page shows "Supplier already paid; recover offline". No automatic clawback in v1.
 - A partial cancellation (one line cancelled by the supplier) recalculates `grossCents`, `commissionCents` and `netCents` on the ON_HOLD row, using the rate stored on the order.
 
