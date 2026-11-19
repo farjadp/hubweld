@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { consume, clientIp, LIMITS, tooManyMessage } from "@/lib/rate-limit";
 
 const schema = z.object({
   email: z.string().email(),
@@ -16,6 +17,13 @@ const schema = z.object({
 });
 
 export async function POST(req: Request) {
+  const limited = await consume(`register:${clientIp(req)}`, LIMITS.register);
+  if (!limited.ok) {
+    return NextResponse.json(
+      { error: tooManyMessage(limited.retryAfterSec) },
+      { status: 429, headers: { "Retry-After": String(limited.retryAfterSec) } }
+    );
+  }
   const body = await req.json();
   const parsed = schema.safeParse(body);
   if (!parsed.success) {

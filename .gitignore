@@ -18,3 +18,6 @@ prisma/*.db-journal
 
 # Image generation preferences (local tooling)
 .baoyu-skills/
+
+# Vitest database
+prisma/test.db
