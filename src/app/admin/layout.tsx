@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Users, Briefcase, Store, ShoppingBag, Package, ChevronRight, BookOpen, KanbanSquare, Flag } from "lucide-react";
+import { LayoutDashboard, Users, Briefcase, Store, ShoppingBag, Package, ChevronRight, BookOpen, KanbanSquare, Flag, Wallet } from "lucide-react";
 
 const navItems = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
@@ -11,6 +11,7 @@ const navItems = [
   { href: "/admin/suppliers", label: "Suppliers", icon: Store },
   { href: "/admin/products", label: "Products", icon: Package },
   { href: "/admin/orders", label: "Orders", icon: ShoppingBag },
+  { href: "/admin/payouts", label: "Payouts", icon: Wallet },
   { href: "/admin/blog", label: "Blog", icon: BookOpen },
   { href: "/admin/project", label: "Project Board", icon: KanbanSquare },
 ];

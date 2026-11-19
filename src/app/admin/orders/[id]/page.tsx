@@ -6,6 +6,8 @@ import Link from "next/link";
 import { formatCents } from "@/lib/money";
 import CancelOrderButton from "@/app/orders/[id]/CancelOrderButton";
 import InvoicePanel, { type InvoiceData } from "./InvoicePanel";
+import PayoutBadge from "@/components/PayoutBadge";
+import { formatBps } from "@/lib/commission";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +27,7 @@ export default async function AdminOrderPage({ params }: { params: { id: string 
         orderBy: { issuedAt: "desc" },
         include: { payments: { orderBy: { paidAt: "asc" }, include: { recordedBy: { select: { name: true } } } } },
       },
+      payouts: { include: { supplier: { select: { name: true, supplierProfile: { select: { businessName: true } } } } } },
     },
   });
   if (!order) notFound();
@@ -106,6 +109,47 @@ export default async function AdminOrderPage({ params }: { params: { id: string 
                 {formatCents(cancelledCents)} of goods (before tax and shipping) were cancelled after checkout. The order total below
                 still includes them — invoice the reduced amount, or refund it if this order is already paid.
               </p>
+            )}
+          </section>
+
+          <section className="card p-5">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-bold text-slate-900">Supplier payouts</h2>
+              {order.commissionBps > 0 && (
+                <span className="text-xs text-slate-500">Commission {formatBps(order.commissionBps)} of goods, fixed when the order was placed</span>
+              )}
+            </div>
+            {order.payouts.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                No payout record. This order was placed before payouts were tracked, so settle the suppliers as before.
+              </p>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {order.payouts.map((p) => (
+                  <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm">
+                    <div>
+                      <div className="flex items-center gap-2 font-semibold text-slate-900">
+                        {p.supplier.supplierProfile?.businessName || p.supplier.name} <PayoutBadge status={p.status} />
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        gross {formatCents(p.grossCents)}
+                        {p.freightCents > 0 && <> (incl. freight {formatCents(p.freightCents)})</>}
+                        {p.commissionCents > 0 && <> − fee {formatCents(p.commissionCents)}</>}
+                        {p.paidAt && <> · paid {p.paidAt.toLocaleDateString("en-CA")}, ref {p.reference}</>}
+                      </div>
+                    </div>
+                    <div className="font-mono font-semibold">{formatCents(p.netCents)}</div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {order.status === "CANCELLED" && order.payouts.some((p) => p.status === "PAID") && (
+              <p className="mt-3 rounded-sm border border-red-600/30 bg-red-50 px-3 py-2 text-xs text-red-900">
+                This order was cancelled after a supplier had already been paid. That money has to be recovered from the supplier by hand.
+              </p>
+            )}
+            {order.payouts.some((p) => p.status === "DUE" || p.status === "ON_HOLD") && (
+              <Link href="/admin/payouts" className="mt-3 inline-block text-sm text-brand hover:underline">Record payouts →</Link>
             )}
           </section>
         </div>
