@@ -4,7 +4,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canEdit, type Condition } from "@/lib/requests";
-import RequestForm, { type RequestFormValues } from "../../RequestForm";
+import RequestForm from "../../RequestForm";
+import type { RequestFormValues } from "../../form-values";
 import { dateInputValue } from "../../format";
 
 export const dynamic = "force-dynamic";

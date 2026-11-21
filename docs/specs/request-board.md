@@ -1,6 +1,11 @@
 # Spec: Request Board (buyer RFQs, supplier quotes)
 
-Status: draft for review · 2026-11-14
+Status: built on `feat/request-board` (2026-11-20), web only; mobile screens (§10) still to do
+Decisions taken while building, open to change:
+- Supplier names are hidden from the buyer until the award ("Supplier A, B…" with verified badge and order count): `ANONYMISE_SUPPLIERS` in `src/lib/requests.ts` (§13 q3).
+- Welders cannot post requests (§13 q2).
+- A buyer is pushed per new quote; the email digest of new quotes is not built. The buyer is emailed when the request closes.
+- Photos reuse `/api/profile/upload`; a request only accepts URLs from HubWeld's own uploads.
 Related: [surplus-auction.md](surplus-auction.md) (the two share the "award becomes an order" change in §6), [commission.md](commission.md) (seller commission and supplier payouts)
 
 ## 1. Why

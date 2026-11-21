@@ -4,45 +4,9 @@ import { useRouter } from "next/navigation";
 import { ImagePlus, Plus, Trash2, X } from "lucide-react";
 import { mutate, errorMessage } from "@/lib/api";
 import { CONDITIONS, CONDITION_LABEL, INCOTERMS, INCOTERM_LABEL, MAX_ITEMS, MAX_PHOTOS, type Condition } from "@/lib/requests";
-import { dateInputValue } from "./format";
+import { emptyItem, type FormItem as Item, type RequestFormValues } from "./form-values";
 
-type Item = { description: string; brand: string; partNumber: string; quantity: string; conditions: Condition[] };
-
-export type RequestFormValues = {
-  title: string;
-  description: string;
-  neededBy: string; // yyyy-mm-dd or ""
-  shipCity: string;
-  shipRegion: string;
-  shipCountry: string;
-  targetPrice: string;
-  targetPricePublic: boolean;
-  acceptSubstitute: boolean;
-  incoterm: (typeof INCOTERMS)[number];
-  photos: string[];
-  closesOn: string; // yyyy-mm-dd
-  items: Item[];
-};
-
-const emptyItem = (): Item => ({ description: "", brand: "", partNumber: "", quantity: "1", conditions: ["NEW"] });
-
-export function blankRequest(defaults: { shipCity?: string; shipRegion?: string } = {}): RequestFormValues {
-  return {
-    title: "",
-    description: "",
-    neededBy: "",
-    shipCity: defaults.shipCity ?? "",
-    shipRegion: defaults.shipRegion ?? "",
-    shipCountry: "CA",
-    targetPrice: "",
-    targetPricePublic: false,
-    acceptSubstitute: true,
-    incoterm: "ANY",
-    photos: [],
-    closesOn: dateInputValue(new Date(Date.now() + 7 * 86_400_000)),
-    items: [emptyItem()],
-  };
-}
+export type { RequestFormValues } from "./form-values";
 
 /** Post or edit a request. Closing is at 5 pm on the chosen day, the buyer's local time. */
 export default function RequestForm({ initial, requestId }: { initial: RequestFormValues; requestId?: string }) {

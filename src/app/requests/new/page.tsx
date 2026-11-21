@@ -3,7 +3,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canPostRequest } from "@/lib/requests";
-import RequestForm, { blankRequest } from "../RequestForm";
+import RequestForm from "../RequestForm";
+import { blankRequest } from "../form-values";
 
 export const dynamic = "force-dynamic";
 
