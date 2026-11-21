@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, ShoppingCart, Store, Users, Cpu, LogOut, LayoutDashboard, ShoppingBag, Shield, Menu, X, Settings } from "lucide-react";
+import { ChevronDown, ShoppingCart, Store, Users, Cpu, LogOut, LayoutDashboard, ShoppingBag, Shield, Menu, X, Settings, FileText } from "lucide-react";
 import { CurrencySwitcher } from "@/components/CurrencySwitcher";
 import type { Currency } from "@/lib/currency";
 
@@ -219,6 +219,9 @@ function UserMenu({ name, role, onSignOut }: { name: string; role: string; onSig
             <Link href="/orders" className="flex items-center gap-3 rounded-sm px-3 py-2.5 text-sm text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900">
               <ShoppingBag size={14} /> Orders
             </Link>
+            <Link href="/dashboard/requests" className="flex items-center gap-3 rounded-sm px-3 py-2.5 text-sm text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900">
+              <FileText size={14} /> Requests &amp; quotes
+            </Link>
             <Link href="/dashboard/account" className="flex items-center gap-3 rounded-sm px-3 py-2.5 text-sm text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900">
               <Settings size={14} /> Account settings
             </Link>
@@ -281,6 +284,7 @@ export function Navbar({ currency = "CAD" }: { currency?: Currency }) {
             <AboutMenu />
             <NavLink href="/blog">Blog</NavLink>
             <NavLink href="/shop">Shop</NavLink>
+            <NavLink href="/requests">Requests</NavLink>
             <NavLink href="/jobs">Jobs</NavLink>
             <NavLink href="/directory">Welders</NavLink>
             <NavLink href="/app">App</NavLink>
@@ -343,7 +347,7 @@ export function Navbar({ currency = "CAD" }: { currency?: Currency }) {
                 </Link>
               ))}
               <div className="my-1 h-px bg-slate-100" />
-              {[{ href: "/blog", label: "Blog" }, { href: "/shop", label: "Shop" }, { href: "/jobs", label: "Jobs" }, { href: "/directory", label: "Welders" }, { href: "/app", label: "Mobile App" }].map(({ href, label }) => (
+              {[{ href: "/blog", label: "Blog" }, { href: "/shop", label: "Shop" }, { href: "/requests", label: "Part requests" }, { href: "/jobs", label: "Jobs" }, { href: "/directory", label: "Welders" }, { href: "/app", label: "Mobile App" }].map(({ href, label }) => (
                 <Link key={href} href={href} className="rounded-sm px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-100 hover:text-slate-900">
                   {label}
                 </Link>

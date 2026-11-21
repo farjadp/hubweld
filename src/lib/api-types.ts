@@ -211,7 +211,7 @@ export type WelderDetail = WelderSummary & { profile: WelderProfileDto | null; r
 
 // ── Safety ──────────────────────────────────────────────────────────────────
 
-export type ReportTargetType = "JOB" | "BID" | "REVIEW" | "MESSAGE" | "USER" | "PRODUCT";
+export type ReportTargetType = "JOB" | "BID" | "REVIEW" | "MESSAGE" | "USER" | "PRODUCT" | "REQUEST" | "QUOTE";
 export type ReportReason = "SPAM" | "HARASSMENT" | "INAPPROPRIATE" | "SCAM" | "OTHER";
 
 export type BlockedUser = { id: string; name: string; role: Role; blockedAt: string };

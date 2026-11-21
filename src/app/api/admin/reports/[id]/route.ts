@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, forbidden } from "@/lib/admin-guard";
 import { rejectPendingBids, notifyBidsClosed } from "@/lib/jobs";
+import { cancelRequest } from "@/lib/requests";
 
 /**
  * POST { action } — close a report.
@@ -34,6 +35,13 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       break;
     }
     case "PRODUCT": await prisma.product.updateMany({ where: { id }, data: { status: "ARCHIVED" } }); break;
+    // An awarded request has an order behind it; that is handled on the order.
+    case "REQUEST": {
+      const r = await prisma.request.findUnique({ where: { id }, select: { status: true } });
+      if (r && r.status !== "AWARDED" && r.status !== "CANCELLED") await prisma.$transaction((tx) => cancelRequest(tx, id));
+      break;
+    }
+    case "QUOTE": await prisma.quote.updateMany({ where: { id, status: "SUBMITTED" }, data: { status: "WITHDRAWN" } }); break;
     case "BID": await prisma.bid.deleteMany({ where: { id } }); break;
     case "REVIEW": await prisma.review.deleteMany({ where: { id } }); break;
     case "MESSAGE": await prisma.message.deleteMany({ where: { id } }); break;

@@ -6,7 +6,7 @@ import { opsAddress, sendMailSafe } from "@/lib/email";
 import { button, escapeHtml, layout, notice } from "@/lib/email-templates";
 import { SITE_URL } from "@/lib/site";
 
-const TARGETS = ["JOB", "BID", "REVIEW", "MESSAGE", "USER", "PRODUCT"] as const;
+const TARGETS = ["JOB", "BID", "REVIEW", "MESSAGE", "USER", "PRODUCT", "REQUEST", "QUOTE"] as const;
 const REASONS = {
   SPAM: "Spam or advertising",
   HARASSMENT: "Harassment or abuse",
@@ -52,6 +52,16 @@ async function resolveTarget(type: (typeof TARGETS)[number], id: string, meId: s
       const u = await prisma.user.findUnique({ where: { id }, select: { id: true, role: true, name: true } });
       const link = u?.role === "WELDER" ? `${SITE_URL}/welders/${u.id}` : `${SITE_URL}/admin/users`;
       return u && { ownerId: u.id, label: `${u.name} (${u.role.toLowerCase()})`, text: "", link };
+    }
+    case "REQUEST": {
+      const r = await prisma.request.findUnique({ where: { id }, select: { buyerId: true, title: true, description: true } });
+      return r && { ownerId: r.buyerId, label: `Request "${r.title}"`, text: r.description, link: `${SITE_URL}/requests/${id}` };
+    }
+    case "QUOTE": {
+      // Only the buyer sees a quote, so only the buyer can report one.
+      const q = await prisma.quote.findUnique({ where: { id }, select: { supplierId: true, requestId: true, note: true, request: { select: { buyerId: true } } } });
+      if (!q || q.request.buyerId !== meId) return null;
+      return { ownerId: q.supplierId, label: "Quote", text: q.note, link: `${SITE_URL}/requests/${q.requestId}` };
     }
     case "PRODUCT": {
       const p = await prisma.product.findUnique({ where: { id }, select: { supplierId: true, name: true, slug: true, description: true } });

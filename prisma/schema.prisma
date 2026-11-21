@@ -448,7 +448,7 @@ model Report {
   id           String   @id @default(cuid())
   reporterId   String
   reporter     User     @relation("ReportsFiled", fields: [reporterId], references: [id], onDelete: Cascade)
-  targetType   String   // JOB | BID | REVIEW | MESSAGE | USER | PRODUCT
+  targetType   String   // JOB | BID | REVIEW | MESSAGE | USER | PRODUCT | REQUEST | QUOTE
   targetId     String
   targetUserId String?  // whose content it is, resolved on the server
   reason       String   // SPAM | HARASSMENT | INAPPROPRIATE | SCAM | OTHER
