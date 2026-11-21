@@ -1,0 +1,505 @@
+import { z } from "zod";
+import type { Prisma } from "@prisma/client";
+import { takeStock } from "@/lib/orders";
+import { createPayouts } from "@/lib/payouts";
+import { feeRates, payoutAmounts } from "@/lib/commission";
+import { taxQuoteFor } from "@/lib/totals";
+
+/**
+ * Request Board rules: a buyer posts what it needs, approved suppliers quote,
+ * the buyer awards one quote and the award becomes a normal Order.
+ * See docs/specs/request-board.md. Every route and page goes through here so
+ * the rules — and above all who may see what — live in one place.
+ */
+
+type Tx = Prisma.TransactionClient;
+
+export const REQUEST_STATUSES = ["OPEN", "CLOSED", "AWARDED", "CANCELLED"] as const;
+export type RequestStatus = (typeof REQUEST_STATUSES)[number];
+export const QUOTE_STATUSES = ["SUBMITTED", "WITHDRAWN", "ACCEPTED", "REJECTED"] as const;
+export const CONDITIONS = ["NEW", "REFURBISHED", "USED"] as const;
+export type Condition = (typeof CONDITIONS)[number];
+export const INCOTERMS = ["ANY", "EXW", "FCA", "DAP", "DDP"] as const;
+
+export const CONDITION_LABEL: Record<Condition, string> = { NEW: "New", REFURBISHED: "Refurbished", USED: "Used" };
+export const INCOTERM_LABEL: Record<(typeof INCOTERMS)[number], string> = {
+  ANY: "Any terms",
+  EXW: "EXW — buyer collects",
+  FCA: "FCA — handed to buyer's carrier",
+  DAP: "DAP — delivered, buyer pays duties",
+  DDP: "DDP — delivered, duties paid",
+};
+
+const DAY_MS = 86_400_000;
+export const MIN_OPEN_HOURS = 24;
+export const MAX_OPEN_DAYS = 30;
+export const MAX_EXTENSION_DAYS = 14;
+/** A CLOSED request with no award is cancelled after this many days. */
+export const AWARD_WINDOW_DAYS = 14;
+/** A quote must stay valid at least this long after the request closes. */
+export const QUOTE_VALID_AFTER_CLOSE_DAYS = 7;
+export const MAX_ITEMS = 50;
+export const MAX_PHOTOS = 6;
+
+/**
+ * Hide supplier names from the buyer until the award, showing "Supplier A, B…"
+ * with their verified badge and order count instead. Names in the comparison
+ * invite "call me and skip the fee". Open question for Farjad
+ * (request-board.md §13 q3); flip this to show names.
+ */
+export const ANONYMISE_SUPPLIERS = true;
+
+// ─── Status ─────────────────────────────────────────────────────────────
+
+/**
+ * The status a request really has right now. Nothing runs at the closing
+ * moment, so a stored OPEN past its close is CLOSED, and a CLOSED past the
+ * award window is CANCELLED. The cron persists this; reads never wait for it.
+ */
+export function effectiveStatus(r: { status: string; closesAt: Date }, now: Date = new Date()): RequestStatus {
+  const status = r.status as RequestStatus;
+  if (status === "AWARDED" || status === "CANCELLED") return status;
+  if (now.getTime() < r.closesAt.getTime()) return status; // OPEN (or a CLOSED that was re-opened by an extension)
+  if (now.getTime() >= r.closesAt.getTime() + AWARD_WINDOW_DAYS * DAY_MS) return "CANCELLED";
+  return "CLOSED";
+}
+
+export function canQuote(r: { status: string; closesAt: Date }, now: Date = new Date()): boolean {
+  return effectiveStatus(r, now) === "OPEN";
+}
+
+export function canAward(r: { status: string; closesAt: Date }, now: Date = new Date()): boolean {
+  const s = effectiveStatus(r, now);
+  return s === "OPEN" || s === "CLOSED";
+}
+
+/** Full edits only before anyone has quoted; afterwards only extend or cancel. */
+export function canEdit(r: { status: string; closesAt: Date }, quoteCount: number, now: Date = new Date()): boolean {
+  return effectiveStatus(r, now) === "OPEN" && quoteCount === 0;
+}
+
+// ─── Who may do what ────────────────────────────────────────────────────
+
+export type Viewer = { id: string; role: string } | null;
+
+export function canPostRequest(role: string): boolean {
+  return role === "CUSTOMER" || role === "SUPPLIER" || role === "ADMIN";
+}
+
+/** Approval is enforced here, not just shown as a badge. */
+export function supplierMayQuote(user: { role: string; supplierProfile: { approved: boolean } | null }): boolean {
+  return user.role === "SUPPLIER" && !!user.supplierProfile?.approved;
+}
+
+// ─── Input ──────────────────────────────────────────────────────────────
+
+/** Uploaded images only: what /api/profile/upload hands back. Never an outside URL. */
+const uploadUrl = z.string().regex(/^\/(uploads|api\/files)\/[\w.-]+$/, "Photos must be uploaded through HubWeld");
+
+const conditionsCsv = z
+  .array(z.enum(CONDITIONS))
+  .min(1, "Pick at least one accepted condition")
+  .transform((a) => [...new Set(a)].join(","));
+
+export const itemInput = z.object({
+  description: z.string().trim().min(2, "Describe each item").max(300),
+  brand: z.string().trim().max(120).default(""),
+  partNumber: z.string().trim().max(120).default(""),
+  quantity: z.number().int().min(1).max(1_000_000),
+  conditions: conditionsCsv.default(["NEW"]),
+});
+
+export const requestInput = z.object({
+  title: z.string().trim().min(4, "Give the request a title").max(160),
+  description: z.string().trim().max(5000).default(""),
+  neededBy: z.coerce.date().nullable().optional(),
+  shipCity: z.string().trim().min(1, "Where does it ship to?").max(120),
+  shipRegion: z.string().trim().max(60).default(""),
+  shipCountry: z.string().trim().min(2).max(60).default("CA"),
+  targetPriceDollars: z.number().int().positive().max(100_000_000).nullable().optional(),
+  targetPricePublic: z.boolean().default(false),
+  acceptSubstitute: z.boolean().default(true),
+  incoterm: z.enum(INCOTERMS).default("ANY"),
+  photos: z.array(uploadUrl).max(MAX_PHOTOS).default([]),
+  closesAt: z.coerce.date(),
+  items: z.array(itemInput).min(1, "Add at least one item").max(MAX_ITEMS),
+});
+export type RequestInput = z.infer<typeof requestInput>;
+
+/** null if fine, otherwise the message to show. */
+export function closingTimeProblem(closesAt: Date, now: Date = new Date()): string | null {
+  const ms = closesAt.getTime() - now.getTime();
+  if (ms < MIN_OPEN_HOURS * 3_600_000) return `Leave suppliers at least ${MIN_OPEN_HOURS} hours to quote.`;
+  if (ms > MAX_OPEN_DAYS * DAY_MS) return `A request can stay open for at most ${MAX_OPEN_DAYS} days.`;
+  return null;
+}
+
+export const quoteLineInput = z.object({
+  requestItemId: z.string().min(1),
+  quantity: z.number().int().min(1),
+  unitPriceCents: z.number().int().min(1).max(1_000_000_000),
+  condition: z.enum(CONDITIONS).default("NEW"),
+  brand: z.string().trim().max(120).default(""),
+  partNumber: z.string().trim().max(120).default(""),
+  isSubstitute: z.boolean().default(false),
+  productId: z.string().min(1).nullable().optional(),
+});
+
+export const quoteInput = z.object({
+  shippingCents: z.number().int().min(0).max(100_000_000).default(0),
+  leadTimeDays: z.number().int().min(0).max(365),
+  validUntil: z.coerce.date(),
+  note: z.string().trim().max(2000).default(""),
+  // Total is never accepted from the client; any field named so is ignored.
+  lines: z.array(quoteLineInput).min(1, "Price at least one item").max(MAX_ITEMS),
+});
+export type QuoteInput = z.infer<typeof quoteInput>;
+
+export const shipInput = z.object({
+  name: z.string().trim().min(2).max(120),
+  company: z.string().trim().max(160).default(""),
+  address: z.string().trim().min(3).max(300),
+  city: z.string().trim().min(1).max(120),
+  region: z.string().trim().max(60).default(""),
+  postal: z.string().trim().max(20).default(""),
+  country: z.string().trim().min(2).max(60).default("CA"),
+  phone: z.string().trim().max(40).default(""),
+});
+
+export const awardInput = z.object({
+  quoteId: z.string().min(1),
+  ship: shipInput,
+  paymentMethod: z.enum(["contact", "net30"]).default("contact"),
+  notes: z.string().trim().max(2000).default(""),
+});
+export type AwardInput = z.infer<typeof awardInput>;
+
+export function quoteSubtotal(lines: Array<{ quantity: number; unitPriceCents: number }>): number {
+  return lines.reduce((a, l) => a + l.quantity * l.unitPriceCents, 0);
+}
+
+type ItemForCheck = { id: string; quantity: number; conditions: string };
+
+/**
+ * Check a quote against the request it answers. Returns the first problem in
+ * words the supplier can act on, or null.
+ */
+export function quoteProblem(
+  request: { acceptSubstitute: boolean; closesAt: Date; items: ItemForCheck[] },
+  q: QuoteInput,
+  ownProductIds: Set<string>
+): string | null {
+  const items = new Map(request.items.map((i) => [i.id, i]));
+  const seen = new Set<string>();
+  for (const l of q.lines) {
+    const item = items.get(l.requestItemId);
+    if (!item) return "One of the lines does not belong to this request.";
+    if (seen.has(l.requestItemId)) return "Each item can be priced once.";
+    seen.add(l.requestItemId);
+    if (l.quantity > item.quantity) return `You offered more than the ${item.quantity} asked for.`;
+    if (!item.conditions.split(",").includes(l.condition)) return `The buyer does not accept ${l.condition.toLowerCase()} for one of the items.`;
+    if (l.isSubstitute && !request.acceptSubstitute) return "The buyer asked for the exact parts, without substitutes.";
+    if (l.productId && !ownProductIds.has(l.productId)) return "A linked product must be one of your own listings.";
+  }
+  const minValid = request.closesAt.getTime() + QUOTE_VALID_AFTER_CLOSE_DAYS * DAY_MS;
+  if (q.validUntil.getTime() < minValid) {
+    return `Keep the quote valid until at least ${new Date(minValid).toLocaleDateString("en-CA")}, a week after the request closes, so the buyer has time to decide.`;
+  }
+  return null;
+}
+
+// ─── Award ──────────────────────────────────────────────────────────────
+
+export class RequestError extends Error {
+  constructor(public readonly status: number, message: string) {
+    super(message);
+    this.name = "RequestError";
+  }
+}
+
+export type AwardResult = {
+  orderId: string;
+  supplierId: string;
+  losers: string[];
+  title: string;
+};
+
+/**
+ * Award a quote: one transaction that cannot be raced.
+ *
+ * The first write is a conditional update that only matches an awardable
+ * request; a second concurrent award matches nothing and gets a 409. (The
+ * job-bid accept route checks first and writes later, which is the race this
+ * avoids.) The order then goes through the same invoice, payment and payout
+ * flow as a cart order.
+ */
+export async function awardQuote(
+  tx: Tx,
+  args: { requestId: string; actor: { id: string; role: string }; input: AwardInput; now?: Date }
+): Promise<AwardResult> {
+  const now = args.now ?? new Date();
+  const { input } = args;
+  const request = await tx.request.findUnique({ where: { id: args.requestId }, select: { id: true, buyerId: true, title: true, status: true, closesAt: true } });
+  if (!request || (request.buyerId !== args.actor.id && args.actor.role !== "ADMIN")) throw new RequestError(404, "Request not found");
+  if (!canAward(request, now)) throw new RequestError(409, "This request can no longer be awarded.");
+
+  const { count } = await tx.request.updateMany({
+    where: { id: request.id, status: { in: ["OPEN", "CLOSED"] }, awardedQuoteId: null },
+    data: { status: "AWARDED", awardedQuoteId: input.quoteId },
+  });
+  if (count === 0) throw new RequestError(409, "This request was already awarded or closed.");
+
+  const quote = await tx.quote.findUnique({
+    where: { id: input.quoteId },
+    include: { lines: { include: { requestItem: true } } },
+  });
+  if (!quote || quote.requestId !== request.id) throw new RequestError(404, "Quote not found");
+  if (quote.status !== "SUBMITTED") throw new RequestError(409, "That quote was withdrawn.");
+  if (quote.validUntil.getTime() < now.getTime()) throw new RequestError(409, "That quote has expired. Ask the supplier to renew it.");
+
+  const goods = quoteSubtotal(quote.lines);
+  const freight = quote.shippingCents;
+  const tax = Math.round((goods + freight) * taxQuoteFor({ country: input.ship.country, region: input.ship.region }).rate);
+  const { requestBps } = feeRates();
+
+  const order = await tx.order.create({
+    data: {
+      buyerId: request.buyerId,
+      status: "PENDING",
+      source: "REQUEST",
+      sourceId: request.id,
+      paymentMethod: input.paymentMethod,
+      subtotalCents: goods,
+      // The supplier priced the freight; the shop's flat rate does not apply.
+      shippingCents: freight,
+      taxCents: tax,
+      totalCents: goods + freight + tax,
+      commissionBps: requestBps,
+      commissionCents: payoutAmounts(goods, freight, requestBps).commissionCents,
+      shipName: input.ship.name,
+      shipCompany: input.ship.company,
+      shipAddress: input.ship.address,
+      shipCity: input.ship.city,
+      shipRegion: input.ship.region,
+      shipPostal: input.ship.postal,
+      shipCountry: input.ship.country,
+      shipPhone: input.ship.phone,
+      notes: [`Request "${request.title}"`, input.notes].filter(Boolean).join(" — "),
+      items: {
+        create: quote.lines.map((l) => ({
+          supplierId: quote.supplierId,
+          productId: l.productId ?? null,
+          nameSnapshot: lineName(l),
+          priceCents: l.unitPriceCents,
+          quantity: l.quantity,
+        })),
+      },
+    },
+  });
+
+  // A line quoted from the supplier's catalogue takes real stock, guarded.
+  await takeStock(tx, quote.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, name: lineName(l) })));
+  await createPayouts(tx, order.id, { [quote.supplierId]: freight });
+
+  await tx.quote.update({ where: { id: quote.id }, data: { status: "ACCEPTED" } });
+  const losers = await tx.quote.findMany({
+    where: { requestId: request.id, status: "SUBMITTED", NOT: { id: quote.id } },
+    select: { supplierId: true },
+  });
+  await tx.quote.updateMany({ where: { requestId: request.id, status: "SUBMITTED", NOT: { id: quote.id } }, data: { status: "REJECTED" } });
+  await tx.request.update({ where: { id: request.id }, data: { orderId: order.id } });
+
+  return { orderId: order.id, supplierId: quote.supplierId, losers: losers.map((l) => l.supplierId), title: request.title };
+}
+
+function lineName(l: { brand: string; partNumber: string; isSubstitute: boolean; requestItem: { description: string } }): string {
+  const offered = [l.brand, l.partNumber].filter(Boolean).join(" ");
+  return [offered, l.requestItem.description].filter(Boolean).join(" — ") + (l.isSubstitute ? " (substitute)" : "");
+}
+
+/** Cancel a request and close every open quote on it. Returns the suppliers to tell. */
+export async function cancelRequest(tx: Tx, requestId: string): Promise<string[]> {
+  const open = await tx.quote.findMany({ where: { requestId, status: "SUBMITTED" }, select: { supplierId: true } });
+  await tx.quote.updateMany({ where: { requestId, status: "SUBMITTED" }, data: { status: "REJECTED" } });
+  await tx.request.update({ where: { id: requestId }, data: { status: "CANCELLED" } });
+  return open.map((q) => q.supplierId);
+}
+
+// ─── What each viewer sees ──────────────────────────────────────────────
+
+export const requestInclude = {
+  items: { orderBy: { sortOrder: "asc" } },
+  buyer: { select: { id: true, name: true, supplierProfile: { select: { businessName: true } } } },
+  quotes: {
+    orderBy: { createdAt: "asc" },
+    include: {
+      lines: true,
+      supplier: { select: { id: true, name: true, city: true, supplierProfile: { select: { businessName: true, approved: true } } } },
+    },
+  },
+} satisfies Prisma.RequestInclude;
+
+export type RequestWithAll = Prisma.RequestGetPayload<{ include: typeof requestInclude }>;
+
+export type QuoteView = {
+  id: string;
+  label: string; // "Supplier A" or the business name
+  supplierId: string | null; // null while anonymised
+  verified: boolean;
+  completedOrders: number;
+  status: string;
+  shippingCents: number;
+  leadTimeDays: number;
+  validUntil: string;
+  note: string;
+  subtotalCents: number;
+  totalCents: number;
+  lines: Array<{
+    requestItemId: string;
+    quantity: number;
+    unitPriceCents: number;
+    condition: string;
+    brand: string;
+    partNumber: string;
+    isSubstitute: boolean;
+  }>;
+};
+
+export type RequestView = {
+  id: string;
+  title: string;
+  description: string;
+  buyerName: string;
+  neededBy: string | null;
+  shipCity: string;
+  shipRegion: string;
+  shipCountry: string;
+  targetPriceDollars: number | null;
+  acceptSubstitute: boolean;
+  incoterm: string;
+  photos: string[];
+  closesAt: string;
+  extended: boolean;
+  status: RequestStatus;
+  createdAt: string;
+  orderId: string | null;
+  items: Array<{ id: string; description: string; brand: string; partNumber: string; quantity: number; conditions: Condition[] }>;
+  quoteCount: number;
+  quotes: QuoteView[]; // the buyer and admin: all; a supplier: only its own
+  viewer: { isBuyer: boolean; isAdmin: boolean; isSupplier: boolean; myQuoteId: string | null };
+};
+
+function parsePhotos(json: string): string[] {
+  try {
+    const v = JSON.parse(json);
+    return Array.isArray(v) ? v.filter((u): u is string => typeof u === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The one place that decides what a viewer may see of a request. Returns null
+ * when the viewer may not see it at all; callers answer 404 so ids do not leak.
+ *
+ * - The buyer and admins see every quote; supplier names are hidden from the
+ *   buyer until the award when ANONYMISE_SUPPLIERS is on.
+ * - A supplier sees an OPEN request, or any request it has quoted, and only
+ *   ever its own quote.
+ * - The target price shows to suppliers only if the buyer made it public.
+ */
+export function requestForViewer(
+  r: RequestWithAll,
+  viewer: Viewer,
+  opts: { now?: Date; blocked?: boolean; completedOrders?: Record<string, number> } = {}
+): RequestView | null {
+  if (!viewer) return null;
+  const now = opts.now ?? new Date();
+  const status = effectiveStatus(r, now);
+  const isBuyer = viewer.id === r.buyerId;
+  const isAdmin = viewer.role === "ADMIN";
+  const myQuote = r.quotes.find((q) => q.supplierId === viewer.id) ?? null;
+  const isSupplier = viewer.role === "SUPPLIER" && !isBuyer;
+
+  if (!isBuyer && !isAdmin) {
+    if (!isSupplier || opts.blocked) return null;
+    if (status !== "OPEN" && !myQuote) return null;
+  }
+
+  const live = r.quotes.filter((q) => q.status !== "WITHDRAWN");
+  const visible = isBuyer || isAdmin ? live : myQuote ? [myQuote] : [];
+  const awardedId = r.awardedQuoteId;
+
+  const quotes: QuoteView[] = visible.map((q) => {
+    const index = live.findIndex((x) => x.id === q.id);
+    const reveal = isAdmin || !ANONYMISE_SUPPLIERS || q.id === awardedId || q.supplierId === viewer.id;
+    const name = q.supplier.supplierProfile?.businessName || q.supplier.name;
+    return {
+      id: q.id,
+      label: reveal ? name : `Supplier ${String.fromCharCode(65 + (index % 26))}${index >= 26 ? Math.floor(index / 26) : ""}`,
+      supplierId: reveal ? q.supplierId : null,
+      verified: !!q.supplier.supplierProfile?.approved,
+      completedOrders: opts.completedOrders?.[q.supplierId] ?? 0,
+      status: q.status,
+      shippingCents: q.shippingCents,
+      leadTimeDays: q.leadTimeDays,
+      validUntil: q.validUntil.toISOString(),
+      note: q.note,
+      subtotalCents: q.subtotalCents,
+      totalCents: q.subtotalCents + q.shippingCents,
+      lines: q.lines.map((l) => ({
+        requestItemId: l.requestItemId,
+        quantity: l.quantity,
+        unitPriceCents: l.unitPriceCents,
+        condition: l.condition,
+        brand: l.brand,
+        partNumber: l.partNumber,
+        isSubstitute: l.isSubstitute,
+      })),
+    };
+  });
+
+  return {
+    id: r.id,
+    title: r.title,
+    description: r.description,
+    buyerName: isBuyer || isAdmin ? r.buyer.supplierProfile?.businessName || r.buyer.name : "HubWeld buyer",
+    neededBy: r.neededBy?.toISOString() ?? null,
+    shipCity: r.shipCity,
+    shipRegion: r.shipRegion,
+    shipCountry: r.shipCountry,
+    targetPriceDollars: isBuyer || isAdmin || r.targetPricePublic ? r.targetPriceDollars : null,
+    acceptSubstitute: r.acceptSubstitute,
+    incoterm: r.incoterm,
+    photos: parsePhotos(r.photosJson),
+    closesAt: r.closesAt.toISOString(),
+    extended: r.extended,
+    status,
+    createdAt: r.createdAt.toISOString(),
+    orderId: isBuyer || isAdmin || (myQuote && myQuote.id === awardedId) ? r.orderId : null,
+    items: r.items.map((i) => ({
+      id: i.id,
+      description: i.description,
+      brand: i.brand,
+      partNumber: i.partNumber,
+      quantity: i.quantity,
+      conditions: i.conditions.split(",").filter(Boolean) as Condition[],
+    })),
+    quoteCount: live.length,
+    quotes,
+    viewer: { isBuyer, isAdmin, isSupplier, myQuoteId: myQuote?.id ?? null },
+  };
+}
+
+/** Completed (or at least paid) orders per supplier, as a trust signal next to an anonymous quote. */
+export async function completedOrderCounts(tx: Tx, supplierIds: string[]): Promise<Record<string, number>> {
+  if (supplierIds.length === 0) return {};
+  const rows = await tx.orderItem.findMany({
+    where: { supplierId: { in: supplierIds }, status: "FULFILLED", order: { status: { in: ["SHIPPED", "COMPLETED", "PAID"] } } },
+    select: { supplierId: true, orderId: true },
+    distinct: ["supplierId", "orderId"],
+  });
+  const out: Record<string, number> = {};
+  for (const r of rows) out[r.supplierId] = (out[r.supplierId] ?? 0) + 1;
+  return out;
+}

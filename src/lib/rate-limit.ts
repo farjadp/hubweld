@@ -17,6 +17,10 @@ export const LIMITS = {
   login: { limit: 10, windowMs: 15 * 60_000 },
   /** Accounts created per IP address. */
   register: { limit: 5, windowMs: 60 * 60_000 },
+  /** Request Board posts per buyer. */
+  requestCreate: { limit: 10, windowMs: 24 * 60 * 60_000 },
+  /** Quote submissions and revisions per supplier. */
+  quote: { limit: 30, windowMs: 60 * 60_000 },
 } satisfies Record<string, Limit>;
 
 export type LimitResult = { ok: boolean; retryAfterSec: number };
