@@ -14,6 +14,8 @@ async function linkFor(type: string, id: string): Promise<string | null> {
     case "MESSAGE": return (await prisma.message.findUnique({ where: { id }, select: { jobId: true } }).then((m) => m && `/jobs/${m.jobId}`)) ?? null;
     case "REVIEW": return (await prisma.review.findUnique({ where: { id }, select: { subjectId: true } }).then((r) => r && `/welders/${r.subjectId}`)) ?? null;
     case "PRODUCT": return (await prisma.product.findUnique({ where: { id }, select: { slug: true } }).then((p) => p && `/shop/p/${p.slug}`)) ?? null;
+    case "REQUEST": return `/requests/${id}`;
+    case "QUOTE": return (await prisma.quote.findUnique({ where: { id }, select: { requestId: true } }).then((q) => q && `/requests/${q.requestId}`)) ?? null;
     case "USER": return `/welders/${id}`;
     default: return null;
   }

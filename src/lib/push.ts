@@ -23,7 +23,8 @@ export type PushData =
   | { type: "job"; jobId: string }
   | { type: "message"; jobId: string }
   | { type: "order"; orderId: string }
-  | { type: "supplier-order"; orderId: string };
+  | { type: "supplier-order"; orderId: string }
+  | { type: "request"; requestId: string };
 
 export type PushMessage = { title: string; body: string; data: PushData };
 

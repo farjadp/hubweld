@@ -14,6 +14,8 @@ const WHAT: Record<ReportTargetType, string> = {
   MESSAGE: "this message",
   USER: "this profile",
   PRODUCT: "this product",
+  REQUEST: "this request",
+  QUOTE: "this quote",
 };
 
 const REASONS: { value: ReportReason; label: string }[] = [

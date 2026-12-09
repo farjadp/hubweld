@@ -22,6 +22,8 @@ const REMOVE_LABEL: Record<string, string> = {
   REVIEW: "Delete review",
   MESSAGE: "Delete message",
   USER: "Ban user",
+  REQUEST: "Cancel request",
+  QUOTE: "Withdraw quote",
 };
 
 export default function ReportRow({ report }: { report: ReportRowData }) {

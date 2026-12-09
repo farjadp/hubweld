@@ -29,7 +29,8 @@ type PushData =
   | { type: "job"; jobId: string }
   | { type: "message"; jobId: string }
   | { type: "order"; orderId: string }
-  | { type: "supplier-order"; orderId: string };
+  | { type: "supplier-order"; orderId: string }
+  | { type: "request"; requestId: string };
 
 function routeFor(data: Partial<PushData> | undefined) {
   switch (data?.type) {
@@ -41,6 +42,9 @@ function routeFor(data: Partial<PushData> | undefined) {
       return data.orderId ? { pathname: "/order/[id]" as const, params: { id: data.orderId } } : null;
     case "supplier-order":
       return { pathname: "/(tabs)/sales" as const };
+    case "request":
+      // The Request Board has no app screen yet (phase 2); the push still shows.
+      return null;
     default:
       return null;
   }

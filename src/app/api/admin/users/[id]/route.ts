@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, forbidden } from "@/lib/admin-guard";
@@ -59,6 +60,21 @@ export async function DELETE(_req: Request, { params }: { params: { id: string }
   const user = await prisma.user.findUnique({ where: { id: params.id } });
   if (!user) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (user.id === me.id) return NextResponse.json({ error: "Cannot delete yourself" }, { status: 400 });
-  await prisma.user.delete({ where: { id: params.id } });
+  try {
+    await prisma.user.delete({ where: { id: params.id } });
+  } catch (e) {
+    return deleteRefused(e);
+  }
   return NextResponse.json({ ok: true });
+}
+
+/** Orders and payouts are financial records; their foreign keys refuse the delete. */
+function deleteRefused(e: unknown) {
+  if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2003") {
+    return NextResponse.json(
+      { error: "This account has orders or payouts on record and cannot be deleted. Ban it instead." },
+      { status: 409 }
+    );
+  }
+  throw e;
 }

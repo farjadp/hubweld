@@ -39,6 +39,7 @@ export default async function SupplierDashboardPage() {
           <p className="text-slate-600">Supplier dashboard {profile?.approved ? <span className="badge ml-2 border border-emerald-600/30 bg-emerald-600/10 text-emerald-700">Verified</span> : <span className="badge ml-2 bg-slate-100">Pending verification</span>}</p>
         </div>
         <div className="flex gap-2">
+          <Link href="/dashboard/supplier/payouts" className="btn-secondary text-sm">Payouts</Link>
           <Link href="/dashboard/supplier/products" className="btn-secondary text-sm">My products</Link>
           <Link href="/dashboard/supplier/products/new" className="btn-primary text-sm">+ New product</Link>
         </div>

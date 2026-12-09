@@ -231,7 +231,8 @@ function PaymentForm({ invoice, outstanding, shipCountry, onClose }: { invoice: 
         body: {
           method,
           amountCents: toCents(amount),
-          paidAt,
+          // Noon UTC: a bare date is midnight UTC, the previous day in Canada.
+          paidAt: `${paidAt}T12:00:00Z`,
           reference,
           notes,
           ...(exchange

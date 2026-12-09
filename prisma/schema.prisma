@@ -41,6 +41,10 @@ model User {
   blocking      UserBlock[] @relation("Blocker")
   blockedBy     UserBlock[] @relation("Blocked")
   paymentsRecorded Payment[] @relation("PaymentRecorder")
+  payouts       SupplierPayout[] @relation("SupplierPayouts")
+  payoutsRecorded SupplierPayout[] @relation("PayoutRecorder")
+  requests      Request[] @relation("BuyerRequests")
+  quotes        Quote[]   @relation("SupplierQuotes")
 }
 
 model WelderProfile {
@@ -207,9 +211,24 @@ model Order {
   shipCountry   String   @default("US")
   shipPhone     String   @default("")
   notes         String   @default("")
+  // Where the order came from: the shop cart, an awarded request, a won auction.
+  source        String   @default("CART") // CART | REQUEST | AUCTION
+  sourceId      String?
+  // Auction winners confirm delivery details before ops invoices.
+  buyerConfirmedAt DateTime?
+  // Fees, copied from the rate settings when the order is created and never
+  // recalculated, so a later rate change cannot alter an existing order.
+  // See docs/specs/commission.md.
+  commissionBps     Int @default(0) // seller side, deducted from payouts
+  commissionCents   Int @default(0)
+  buyerPremiumBps   Int @default(0)
+  buyerPremiumCents Int @default(0) // included in totalCents
   createdAt     DateTime @default(now())
   items         OrderItem[]
   invoices      Invoice[]
+  payouts       SupplierPayout[]
+
+  @@index([source, sourceId])
 }
 
 // ============ Invoicing ============
@@ -265,13 +284,54 @@ model OrderItem {
   id           String   @id @default(cuid())
   orderId      String
   order        Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  productId    String
+  // Null for quoted or auction lines that are not catalogue products.
+  productId    String?
   supplierId   String
   supplier     User     @relation("SupplierItems", fields: [supplierId], references: [id])
   nameSnapshot String
   priceCents   Int
   quantity     Int
   status       String   @default("PENDING") // PENDING | FULFILLED | CANCELLED
+  // When the supplier marked it shipped; starts the payout clock.
+  fulfilledAt  DateTime?
+}
+
+// What HubWeld owes one supplier for one order, and when it was paid.
+// The buyer pays HubWeld; this is the other half of the ledger. Rows are
+// financial records, so deleting an order or a user must not erase them.
+model SupplierPayout {
+  id              String    @id @default(cuid())
+  orderId         String
+  order           Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  supplierId      String
+  supplier        User      @relation("SupplierPayouts", fields: [supplierId], references: [id], onDelete: Restrict)
+  goodsCents      Int       // the supplier's live (not cancelled) lines
+  freightCents    Int       @default(0) // freight the supplier priced and ships
+  grossCents      Int       // goods + freight
+  commissionCents Int       @default(0)
+  netCents        Int       // gross - commission: what HubWeld sends
+  status          String    @default("ON_HOLD") // ON_HOLD | DUE | PAID | CANCELLED
+  dueAt           DateTime?
+  paidAt          DateTime?
+  method          String    @default("") // BANK_TRANSFER | EXCHANGE | OTHER
+  reference       String    @default("")
+  notes           String    @default("")
+  recordedById    String?
+  recordedBy      User?     @relation("PayoutRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([orderId, supplierId])
+  @@index([status, dueAt])
+  @@index([supplierId])
+}
+
+// Fixed-window counters for rate limiting (login, sign-up, quotes, bids).
+// In the database so limits hold across instances and restarts.
+model RateLimit {
+  key         String   @id // e.g. "login:email@example.com"
+  windowStart DateTime
+  count       Int      @default(0)
 }
 
 // ============ Blog ============
@@ -388,7 +448,7 @@ model Report {
   id           String   @id @default(cuid())
   reporterId   String
   reporter     User     @relation("ReportsFiled", fields: [reporterId], references: [id], onDelete: Cascade)
-  targetType   String   // JOB | BID | REVIEW | MESSAGE | USER | PRODUCT
+  targetType   String   // JOB | BID | REVIEW | MESSAGE | USER | PRODUCT | REQUEST | QUOTE
   targetId     String
   targetUserId String?  // whose content it is, resolved on the server
   reason       String   // SPAM | HARASSMENT | INAPPROPRIATE | SCAM | OTHER
@@ -412,4 +472,89 @@ model UserBlock {
 
   @@unique([blockerId, blockedId])
   @@index([blockedId])
+}
+
+
+// ============ Request Board ============
+// A buyer posts what it needs; approved suppliers quote; the buyer awards one
+// quote and the award becomes a normal Order (source REQUEST).
+// See docs/specs/request-board.md.
+
+model Request {
+  id                 String    @id @default(cuid())
+  buyerId            String
+  buyer              User      @relation("BuyerRequests", fields: [buyerId], references: [id], onDelete: Cascade)
+  title              String
+  description        String    @default("")
+  neededBy           DateTime? // a wish, not a promise
+  shipCity           String
+  shipRegion         String    @default("") // province code, for the tax estimate
+  shipCountry        String    @default("CA")
+  targetPriceDollars Int?      // whole CAD dollars, like Job.budget
+  targetPricePublic  Boolean   @default(false)
+  acceptSubstitute   Boolean   @default(true)
+  incoterm           String    @default("ANY") // ANY | EXW | FCA | DAP | DDP
+  photosJson         String    @default("[]")
+  closesAt           DateTime
+  extended           Boolean   @default(false) // closesAt may be pushed back once
+  status             String    @default("OPEN") // OPEN | CLOSED | AWARDED | CANCELLED
+  awardedQuoteId     String?   @unique
+  orderId            String?   @unique
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  items              RequestItem[]
+  quotes             Quote[]
+
+  @@index([status, closesAt])
+  @@index([buyerId])
+}
+
+model RequestItem {
+  id          String      @id @default(cuid())
+  requestId   String
+  request     Request     @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  description String
+  brand       String      @default("")
+  partNumber  String      @default("")
+  quantity    Int
+  conditions  String      @default("NEW") // CSV of accepted: NEW | REFURBISHED | USED
+  sortOrder   Int         @default(0)
+  quoteLines  QuoteLine[]
+}
+
+model Quote {
+  id            String      @id @default(cuid())
+  requestId     String
+  request       Request     @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  supplierId    String
+  supplier      User        @relation("SupplierQuotes", fields: [supplierId], references: [id], onDelete: Cascade)
+  shippingCents Int         @default(0) // the supplier's freight price, CAD
+  leadTimeDays  Int
+  validUntil    DateTime
+  note          String      @default("")
+  status        String      @default("SUBMITTED") // SUBMITTED | WITHDRAWN | ACCEPTED | REJECTED
+  subtotalCents Int         // computed on the server from the lines, never sent by the client
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  lines         QuoteLine[]
+
+  @@unique([requestId, supplierId])
+  @@index([supplierId])
+}
+
+model QuoteLine {
+  id             String      @id @default(cuid())
+  quoteId        String
+  quote          Quote       @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  requestItemId  String
+  requestItem    RequestItem @relation(fields: [requestItemId], references: [id], onDelete: Cascade)
+  quantity       Int         // may be less than asked
+  unitPriceCents Int
+  condition      String      @default("NEW")
+  brand          String      @default("") // what is offered, may be a substitute
+  partNumber     String      @default("")
+  isSubstitute   Boolean     @default(false)
+  productId      String?     // when quoting something already in the supplier's catalogue
+
+  @@unique([quoteId, requestItemId])
 }

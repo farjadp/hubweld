@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { notifyUsers } from "@/lib/push";
 import { orderReference } from "@/lib/api-dto";
 import { restoreStockFor } from "@/lib/orders";
+import { syncPayouts } from "@/lib/payouts";
 
 /**
  * Cancel an order and give the stock back.
@@ -53,6 +54,10 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
       data: { status: "CANCELLED" },
     });
     await tx.order.update({ where: { id: order.id }, data: { status: "CANCELLED" } });
+    // Unpaid payouts are cancelled with the order. A payout already sent stays
+    // PAID: that money has to be recovered by hand, and the admin order page
+    // says so.
+    await syncPayouts(tx, order.id);
   });
 
   const ref = orderReference(order.id);
