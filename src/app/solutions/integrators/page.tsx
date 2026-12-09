@@ -6,18 +6,18 @@ import { SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "For System Integrators | HubWeld – Industrial Welding Parts & BOM Sourcing",
-  description: "HubWeld helps system integrators source welding parts fast — emergency replacements, obsolete components, surplus stock, BOM upload, and global supplier search. Always have a Plan B.",
+  description: "HubWeld helps system integrators source welding parts: search supplier stock, post one multi-line RFQ for your bill of materials, compare quotes with lead times, and buy surplus. Always have a Plan B.",
   keywords: [
     "system integrator welding parts", "welding BOM sourcing", "industrial welding components",
     "emergency welding parts replacement", "obsolete welding components", "surplus welding parts",
-    "bill of materials welding", "CSV BOM upload welding", "welding parts RFQ system integrator",
+    "bill of materials welding", "multi-line RFQ welding parts", "welding parts RFQ system integrator",
     "international welding supplier", "welding parts USA", "welding parts Canada",
     "find local welding suppliers", "welding parts abroad", "industrial automation welding",
   ],
   alternates: { canonical: "/solutions/integrators" },
   openGraph: {
     title: "For System Integrators | HubWeld – Always Have a Plan B for Welding Parts",
-    description: "Upload your BOM, search for emergency replacements, source obsolete parts, and find local suppliers worldwide — all from one platform built for system integrators.",
+    description: "Post your BOM as one request, get quotes with lead times from verified suppliers, and search supplier stock — one platform built for system integrators.",
     url: `${SITE_URL}/solutions/integrators`,
     siteName: "HubWeld",
     type: "website",
@@ -30,7 +30,7 @@ const features = [
     icon: Zap,
     tag: "Emergency",
     title: "Emergency replacements.",
-    body: "Don't forget – time is money! Especially in breakdown situations. Delivery from the manufacturer might be days or even weeks. HubWeld allows you to search through thousands of parts from welding companies all over the world. The part you desperately need might be closer than you think…",
+    body: "Time is money, especially in a breakdown. Delivery from the manufacturer can take days or weeks. Search the stock that suppliers list on HubWeld by name or brand, and if the part isn't listed, post a request: suppliers quote with price and lead time, and you pick the fastest.",
     cta: { label: "Find Parts Fast", href: "/shop" },
     img: "https://images.unsplash.com/photo-1572981779307-38b8cabb2407?w=900&q=80",
     imgAlt: "Industrial welder performing emergency repair with bright arc flash",
@@ -40,8 +40,8 @@ const features = [
     icon: Search,
     tag: "Obsolete Parts",
     title: "Obsolete part, discontinued production.",
-    body: "From time to time you get a request from a customer for a part that is no longer in production. You then search in your own stock or stock of your partners or you go directly to a manufacturer for a replacement… If all this still doesn't work – try us. We are connected to hundreds of warehouses with industrial welding parts so you can search millions of products available from stock (including obsolete ones) – in seconds!",
-    cta: { label: "Search Obsolete Stock", href: "/shop" },
+    body: "A customer needs a part that is no longer made. Post a request with the brand and part number, say whether you accept a substitute, and let suppliers who still hold the part, or an equivalent, quote for it. Each quote shows what is offered, its condition and its lead time.",
+    cta: { label: "Post a Request", href: "/requests/new" },
     img: "https://images.unsplash.com/photo-1565043589221-1a6fd9ae45c7?w=900&q=80",
     imgAlt: "Welding electrodes and industrial parts organized on workshop shelves",
     reverse: true,
@@ -50,7 +50,7 @@ const features = [
     icon: Archive,
     tag: "Surplus Stock",
     title: "Surplus stock, leftover from previous projects.",
-    body: "Some parts are only available to buy in bulk, even when you just need one part for your project… With HubWeld you can easily find and buy this part from one of the hundreds of companies sharing their stock on our platform. You can also sell surplus stock that you have leftover from previous projects. Our platform allows you to share information about parts you no longer need with companies worldwide.",
+    body: "Some parts are only sold in bulk, even when you need one. Suppliers on HubWeld list surplus and leftover stock alongside their regular catalogue, so a single unit may be one search away. Got leftovers yourself? Apply as a supplier and list the parts you no longer need.",
     cta: { label: "Buy or Sell Surplus", href: "/shop" },
     img: "https://images.unsplash.com/photo-1553413077-190dd305871c?w=900&q=80",
     imgAlt: "Surplus welding wire spools and industrial components in warehouse",
@@ -60,8 +60,8 @@ const features = [
     icon: FileSpreadsheet,
     tag: "Bill of Materials",
     title: "Bill of materials – managed from one place.",
-    body: "You have just completed a technical drawing of a new system for your customer, now you need to order parts… sending emails to many component suppliers can take long hours. On HubWeld you have the ability to upload a CSV file with your BOM and instantly check who has the part available in stock or 'on order' (and what is the lead time!). From there you can simply click 'inquire' and all the distributors receive your RFQs for the components you need.",
-    cta: { label: "Upload Your BOM", href: "/register" },
+    body: "The drawing is done and now you need the parts. Instead of emailing a dozen suppliers, put your bill of materials into one request: up to 50 lines, each with brand, part number, quantity and the conditions you accept. Approved suppliers quote line by line with price and lead time, and you award the best quote in one click.",
+    cta: { label: "Post Your BOM", href: "/requests/new" },
     img: "https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=900&q=80",
     imgAlt: "Welding engineer reviewing technical blueprints in industrial facility",
     reverse: true,
@@ -70,7 +70,7 @@ const features = [
     icon: MapPin,
     tag: "Global Projects",
     title: "Doing a project abroad? Find the nearest suppliers.",
-    body: "When you are implementing a project for your international client in another country, it can be difficult to quickly import the product you need from your country. You can find distributors from all over the world on HubWeld — simply key in the part number and see who has it in stock and can deliver it quickly to the site.",
+    body: "Working on a site in another country makes shipping parts from home slow. Browse the supplier directory, or post a request with the site's city and country and the Incoterm you need, so suppliers quote for delivery to where the work is.",
     cta: { label: "Find Local Suppliers", href: "/directory" },
     img: "https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?w=900&q=80",
     imgAlt: "Global welding distribution network and industrial logistics",
@@ -80,9 +80,9 @@ const features = [
 
 const stats = [
   { value: "Plan B", label: "Always Ready" },
-  { value: "CSV", label: "BOM Upload" },
+  { value: "50 lines", label: "Per Request" },
   { value: "Global", label: "Supplier Network" },
-  { value: "Seconds", label: "Search Time" },
+  { value: "Verified", label: "Suppliers" },
 ];
 
 const faqLd = {
@@ -91,28 +91,28 @@ const faqLd = {
   mainEntity: [
     {
       "@type": "Question",
-      name: "Can system integrators upload a bill of materials (BOM) to HubWeld?",
-      acceptedAnswer: { "@type": "Answer", text: "Yes. HubWeld supports CSV BOM uploads. Once uploaded, you can instantly see which suppliers have each part in stock or on order, along with lead times, and send RFQs to all relevant distributors in one click." },
+      name: "Can system integrators send a whole bill of materials (BOM) for quotes on HubWeld?",
+      acceptedAnswer: { "@type": "Answer", text: "Yes. Post one request with up to 50 lines, each with brand, part number, quantity and accepted conditions. Approved suppliers quote line by line with price and lead time, and you award the quote you want." },
     },
     {
       "@type": "Question",
       name: "How does HubWeld help with emergency welding part replacements?",
-      acceptedAnswer: { "@type": "Answer", text: "HubWeld connects you to thousands of welding parts from companies worldwide. In breakdown situations where manufacturer delivery may take days or weeks, a nearby supplier on HubWeld may have the part in stock and ready to ship." },
+      acceptedAnswer: { "@type": "Answer", text: "Search the stock suppliers list on HubWeld, or post a request and let suppliers quote with their lead time, so you can pick the one that ships soonest." },
     },
     {
       "@type": "Question",
       name: "Can I find welding suppliers near an international project site?",
-      acceptedAnswer: { "@type": "Answer", text: "Yes. HubWeld lists distributors from all over the world. Simply search by part number and filter by location to find who has it in stock and can deliver quickly to your project site — regardless of country." },
+      acceptedAnswer: { "@type": "Answer", text: "Yes. Post a request with the site's city and country and the Incoterm you need, and suppliers quote for delivery there. You can also browse the supplier directory." },
     },
     {
       "@type": "Question",
       name: "Can system integrators buy and sell surplus welding parts on HubWeld?",
-      acceptedAnswer: { "@type": "Answer", text: "Yes. You can purchase single units from bulk surplus stock listed by other companies, and list your own leftover project parts for sale to other industrial welding businesses worldwide." },
+      acceptedAnswer: { "@type": "Answer", text: "Yes. Suppliers list surplus stock in the shop alongside their catalogue, and a company with leftover parts can apply for a supplier account to list them." },
     },
     {
       "@type": "Question",
-      name: "Does HubWeld carry obsolete or discontinued welding components?",
-      acceptedAnswer: { "@type": "Answer", text: "HubWeld is connected to hundreds of warehouses worldwide, many of which carry obsolete and discontinued welding parts. Search by part number and find results in seconds." },
+      name: "Can I source obsolete or discontinued welding components on HubWeld?",
+      acceptedAnswer: { "@type": "Answer", text: "Post a request with the brand and part number and say whether you accept a substitute. Suppliers who hold the part or an equivalent can quote, and each quote states the condition and lead time." },
     },
   ],
 };
@@ -122,9 +122,9 @@ const serviceAreaLd = {
   "@type": "Service",
   name: "HubWeld System Integrator Solutions",
   provider: { "@type": "Organization", name: "HubWeld", url: SITE_URL },
-  description: "Industrial welding parts sourcing platform for system integrators — BOM management, emergency sourcing, surplus stock, and global supplier search.",
+  description: "Industrial welding parts sourcing for system integrators: multi-line RFQs for a bill of materials, supplier quotes with lead times, surplus stock and a supplier directory.",
   areaServed: ["United States", "Canada", "United Kingdom", "Australia", "Germany", "Netherlands", "UAE"],
-  serviceType: ["BOM Parts Sourcing", "Emergency Welding Parts", "Surplus Stock Trading", "Obsolete Parts Search", "International Supplier Lookup"],
+  serviceType: ["BOM Parts Sourcing", "Welding Parts RFQ", "Surplus Stock", "Obsolete Parts Sourcing", "Supplier Directory"],
 };
 
 export default function IntegratorsPage() {
@@ -170,7 +170,7 @@ export default function IntegratorsPage() {
       {/* ── INTRO BAND ── */}
       <section className="my-6 rounded-xl border border-slate-200 bg-white px-8 py-7 md:px-12">
         <p className="max-w-3xl text-base leading-relaxed text-slate-600">
-          We work with many system integrators for industrial welding and we are familiar with the way you operate your business. We have developed very concrete business solutions to help you with your day-to-day tasks:
+          We built HubWeld around the way system integrators source parts: under time pressure, from many suppliers, often for a part that is hard to find. Here is how it helps day to day:
         </p>
       </section>
 
@@ -239,7 +239,7 @@ export default function IntegratorsPage() {
                 Always have a Plan B.
               </h2>
               <p className="mt-2 text-slate-600">
-                Search millions of welding parts from global suppliers — and never get stuck on a project again.
+                Search supplier stock or send your whole BOM for quotes, and stop chasing parts by email.
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-3">
                 <Link href="/register" className="btn-primary">Create Free Account <ArrowRight size={16} /></Link>
