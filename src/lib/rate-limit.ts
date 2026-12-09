@@ -21,6 +21,8 @@ export const LIMITS = {
   requestCreate: { limit: 10, windowMs: 24 * 60 * 60_000 },
   /** Quote submissions and revisions per supplier. */
   quote: { limit: 30, windowMs: 60 * 60_000 },
+  /** Team invitations per organization. */
+  invite: { limit: 20, windowMs: 24 * 60 * 60_000 },
 } satisfies Record<string, Limit>;
 
 export type LimitResult = { ok: boolean; retryAfterSec: number };

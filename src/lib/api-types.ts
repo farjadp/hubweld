@@ -215,3 +215,21 @@ export type ReportTargetType = "JOB" | "BID" | "REVIEW" | "MESSAGE" | "USER" | "
 export type ReportReason = "SPAM" | "HARASSMENT" | "INAPPROPRIATE" | "SCAM" | "OTHER";
 
 export type BlockedUser = { id: string; name: string; role: Role; blockedAt: string };
+
+/** GET /api/org — the organization the caller acts for. Mobile sends `X-Org: <id>` to choose one. */
+export type OrgDTO = {
+  id: string;
+  name: string;
+  kind: "PERSONAL" | "COMPANY";
+  role: "OWNER" | "ADMIN" | "MEMBER";
+  scopes: ("BUY" | "SELL" | "FINANCE")[];
+  /** A supplier organization and the caller holds SELL. Replaces `role === "SUPPLIER"` checks. */
+  canSell: boolean;
+  supplierApproved: boolean;
+  legalName: string;
+  taxNumber: string;
+  country: string;
+  salesContactUserId: string | null;
+  canManage: boolean;
+  memberships: { id: string; name: string; kind: string; isSupplier: boolean; role: string }[];
+};
