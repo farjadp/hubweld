@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { deletionProblem, dropPersonalOrgOf } from "@/lib/org-team";
 import { syncSupplierOrg } from "@/lib/org";
 import { requireAdmin, forbidden } from "@/lib/admin-guard";
 
@@ -62,11 +63,14 @@ export async function DELETE(_req: Request, { params }: { params: { id: string }
   const user = await prisma.user.findUnique({ where: { id: params.id } });
   if (!user) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (user.id === me.id) return NextResponse.json({ error: "Cannot delete yourself" }, { status: 400 });
+  const ownerProblem = await deletionProblem(params.id, "admin");
+  if (ownerProblem) return NextResponse.json({ error: ownerProblem }, { status: 409 });
   try {
     await prisma.user.delete({ where: { id: params.id } });
   } catch (e) {
     return deleteRefused(e);
   }
+  await dropPersonalOrgOf(params.id);
   return NextResponse.json({ ok: true });
 }
 

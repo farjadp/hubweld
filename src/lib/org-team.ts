@@ -251,3 +251,76 @@ export async function updateOrganization(
   }
   await prisma.organization.update({ where: { id: org.orgId }, data: input });
 }
+
+// ---- Account deletion ----
+
+/**
+ * Why a user cannot be removed yet, or null. The last owner of a company that
+ * still has other members must hand ownership over first, or the company would
+ * be left with nobody able to manage it.
+ */
+export async function deletionProblem(userId: string, asked: "self" | "admin" = "self"): Promise<string | null> {
+  const owned = await prisma.membership.findMany({
+    where: { userId, role: "OWNER", organization: { kind: "COMPANY" } },
+    select: { organizationId: true, organization: { select: { name: true } } },
+  });
+  for (const m of owned) {
+    const [owners, members] = await Promise.all([
+      prisma.membership.count({ where: { organizationId: m.organizationId, role: "OWNER" } }),
+      prisma.membership.count({ where: { organizationId: m.organizationId } }),
+    ]);
+    if (owners === 1 && members > 1) {
+      return asked === "self"
+        ? `You are the only owner of ${m.organization.name}. Make another member an owner on the Team page first.`
+        : `This user is the only owner of ${m.organization.name}, which has other members. Another member must be made an owner first.`;
+    }
+  }
+  return null;
+}
+
+/**
+ * Take an anonymised user out of its organizations. The user leaves every
+ * company; organizations left with no other member (the personal one, or a
+ * company of one) close: products off sale, approvals withdrawn, renamed.
+ * Records stay, because orders and payouts must be kept.
+ */
+export async function closeOrganizationsOf(userId: string): Promise<void> {
+  const memberships = await prisma.membership.findMany({ where: { userId }, select: { organizationId: true } });
+  for (const { organizationId } of memberships) {
+    const others = await prisma.membership.count({ where: { organizationId, userId: { not: userId } } });
+    if (others > 0) {
+      await prisma.membership.deleteMany({ where: { organizationId, userId } });
+      continue;
+    }
+    await prisma.$transaction([
+      prisma.product.updateMany({ where: { organizationId }, data: { status: "ARCHIVED", featured: false } }),
+      prisma.invitation.updateMany({ where: { organizationId, acceptedAt: null, revokedAt: null }, data: { revokedAt: new Date() } }),
+      prisma.organization.update({
+        where: { id: organizationId },
+        data: { name: "Closed account", legalName: "", taxNumber: "", supplierApprovedAt: null, buyerApprovedAt: null, salesContactUserId: null },
+      }),
+    ]);
+  }
+  await prisma.user.update({ where: { id: userId }, data: { activeOrgId: null } });
+}
+
+/**
+ * After a hard delete (admin), remove the user's personal organization if
+ * nothing points at it any more. Memberships went with the user (cascade).
+ * An organization that still owns orders or payouts is kept as their record.
+ */
+export async function dropPersonalOrgOf(userId: string): Promise<void> {
+  const org = await prisma.organization.findUnique({ where: { personalUserId: userId }, select: { id: true } });
+  if (!org) return;
+  const members = await prisma.membership.count({ where: { organizationId: org.id } });
+  if (members > 0) return;
+  try {
+    await prisma.organization.delete({ where: { id: org.id } });
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2003") {
+      await prisma.organization.update({ where: { id: org.id }, data: { name: "Closed account", personalUserId: null } });
+      return;
+    }
+    throw e;
+  }
+}

@@ -5,6 +5,7 @@ import { randomBytes } from "crypto";
 import { getCurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
 import { deleteUpload } from "@/lib/uploads";
+import { closeOrganizationsOf, deletionProblem } from "@/lib/org-team";
 import { parseGallery } from "@/lib/api-dto";
 import { notifyBidsClosed } from "@/lib/jobs";
 
@@ -112,6 +113,8 @@ export async function DELETE(req: Request) {
   if (!(await bcrypt.compare(parsed.data.password, user.passwordHash))) {
     return NextResponse.json({ error: "Password is incorrect" }, { status: 400 });
   }
+  const ownerProblem = await deletionProblem(me.id);
+  if (ownerProblem) return NextResponse.json({ error: ownerProblem }, { status: 409 });
 
   const files = user.welderProfile
     ? [user.welderProfile.avatarUrl, user.welderProfile.resumeUrl, ...parseGallery(user.welderProfile.galleryJson)]
@@ -144,7 +147,9 @@ export async function DELETE(req: Request) {
       data: { businessName: "Deleted supplier", description: "", website: "", logoUrl: "", approved: false },
     }),
     // Off the shelves, but kept so past order lines still point somewhere.
-    prisma.product.updateMany({ where: { supplierId: me.id }, data: { status: "ARCHIVED", featured: false } }),
+    // Products belong to the organization now: a member leaving a company does
+    // not take the company's catalogue down (closeOrganizationsOf, below).
+    prisma.product.updateMany({ where: { supplierId: me.id, organizationId: null }, data: { status: "ARCHIVED", featured: false } }),
     // Nobody is left to award open jobs or to do the work for pending bids.
     // Bids first: the filter relies on the jobs still being OPEN.
     prisma.bid.updateMany({ where: { status: "PENDING", job: { customerId: me.id, status: "OPEN" } }, data: { status: "REJECTED" } }),
@@ -153,6 +158,9 @@ export async function DELETE(req: Request) {
     prisma.cart.deleteMany({ where: { userId: me.id } }),
     prisma.mobileSession.deleteMany({ where: { userId: me.id } }),
   ]);
+
+  // Leave every company; close the organizations nobody else is in.
+  await closeOrganizationsOf(me.id);
 
   notifyBidsClosed(closingBids.map((b) => ({ welderId: b.welderId, jobId: b.jobId, title: b.job.title })));
 
