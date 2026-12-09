@@ -6,7 +6,8 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { actingOrg } from "@/lib/org";
 import { isBlockedBetween } from "@/lib/blocks";
-import { formatCents, formatDollars } from "@/lib/money";
+import { formatAmount, formatCents, formatDollars } from "@/lib/money";
+import { asCurrency } from "@/lib/currency";
 import { feeRates } from "@/lib/commission";
 import {
   CONDITION_LABEL,
@@ -155,10 +156,10 @@ export default async function RequestPage({ params }: { params: { id: string } }
                             <td key={q.id} className={`px-3 py-2 ${q.status === "ACCEPTED" ? "bg-green-600/5" : ""}`}>
                               {l ? (
                                 <>
-                                  <div className="font-mono">{formatCents(l.unitPriceCents * l.quantity)}</div>
+                                  <div className="font-mono">{formatAmount(l.unitPriceCents * l.quantity, asCurrency(q.currency))}</div>
                                   <div className="text-xs text-slate-500">
                                     {l.quantity < it.quantity && <span className="font-semibold text-amber-700">{l.quantity} of {it.quantity} · </span>}
-                                    {formatCents(l.unitPriceCents)} ea · {CONDITION_LABEL[l.condition as keyof typeof CONDITION_LABEL] ?? l.condition}
+                                    {formatAmount(l.unitPriceCents, asCurrency(q.currency))} ea · {CONDITION_LABEL[l.condition as keyof typeof CONDITION_LABEL] ?? l.condition}
                                   </div>
                                   {l.isSubstitute && <div className="text-xs font-semibold text-amber-700">Substitute: {[l.brand, l.partNumber].filter(Boolean).join(" ")}</div>}
                                 </>
@@ -170,14 +171,15 @@ export default async function RequestPage({ params }: { params: { id: string } }
                         })}
                       </tr>
                     ))}
-                    <Row label="Freight" quotes={comparable} value={(q) => formatCents(q.shippingCents)} />
+                    <Row label="Freight" quotes={comparable} value={(q) => formatAmount(q.shippingCents, asCurrency(q.currency))} />
                     <Row
                       label="Total before tax"
                       quotes={comparable}
                       strong
                       value={(q) => (
                         <>
-                          {formatCents(q.totalCents)}
+                          {formatAmount(q.totalCents, asCurrency(q.currency))} {q.currency}
+                          {q.currency !== "CAD" && <div className="text-xs font-normal text-slate-500">≈ {formatCents(q.totalCents, "CAD", asCurrency(q.currency))} CAD</div>}
                           {cheapest === q.totalCents && <span className="ml-1 badge bg-green-600/15 text-green-700">Lowest</span>}
                         </>
                       )}
@@ -193,7 +195,7 @@ export default async function RequestPage({ params }: { params: { id: string } }
                             {q.status === "SUBMITTED" && new Date(q.validUntil) > new Date() && !org.buyerApproved && !isAdmin ? (
                               <span className="text-xs text-slate-500">Your company is awaiting approval to buy</span>
                             ) : q.status === "SUBMITTED" && new Date(q.validUntil) > new Date() ? (
-                              <AwardButton requestId={view.id} quoteId={q.id} label={q.label} goodsCents={q.subtotalCents} freightCents={q.shippingCents} defaults={shipDefaults} />
+                              <AwardButton requestId={view.id} quoteId={q.id} label={q.label} goodsCents={q.subtotalCents} freightCents={q.shippingCents} currency={q.currency} defaults={shipDefaults} />
                             ) : q.status === "SUBMITTED" ? (
                               <span className="text-xs text-slate-500">Expired</span>
                             ) : null}
@@ -222,9 +224,9 @@ export default async function RequestPage({ params }: { params: { id: string } }
             commissionBps={feeRates().requestBps}
             existing={
               myRaw && myQuote && (myRaw.status === "SUBMITTED" || myRaw.status === "WITHDRAWN")
-                ? { shippingCents: myQuote.shippingCents, leadTimeDays: myQuote.leadTimeDays, validUntil: myQuote.validUntil, note: myQuote.note, status: myRaw.status, lines: myQuote.lines }
+                ? { currency: myQuote.currency, shippingCents: myQuote.shippingCents, leadTimeDays: myQuote.leadTimeDays, validUntil: myQuote.validUntil, note: myQuote.note, status: myRaw.status, lines: myQuote.lines }
                 : myRaw && myRaw.status === "WITHDRAWN"
-                  ? { shippingCents: myRaw.shippingCents, leadTimeDays: myRaw.leadTimeDays, validUntil: myRaw.validUntil.toISOString(), note: myRaw.note, status: myRaw.status, lines: myRaw.lines }
+                  ? { currency: myRaw.currency, shippingCents: myRaw.shippingCents, leadTimeDays: myRaw.leadTimeDays, validUntil: myRaw.validUntil.toISOString(), note: myRaw.note, status: myRaw.status, lines: myRaw.lines }
                   : null
             }
           />
@@ -238,7 +240,7 @@ export default async function RequestPage({ params }: { params: { id: string } }
           <section className="card text-sm">
             <h2 className="font-bold">Your quote</h2>
             <p className="mt-1 text-slate-600">
-              {formatCents(myQuote.totalCents)} before tax · {QUOTE_STATUS_LABEL[myQuote.status]}
+              {formatAmount(myQuote.totalCents, asCurrency(myQuote.currency))} {myQuote.currency} before tax · {QUOTE_STATUS_LABEL[myQuote.status]}
               {myQuote.status === "SUBMITTED" && view.status === "CLOSED" && " — the buyer is comparing quotes."}
             </p>
             {myQuote.status === "ACCEPTED" && view.orderId && (

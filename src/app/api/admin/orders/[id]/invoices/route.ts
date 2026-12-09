@@ -33,6 +33,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   const data = {
     orderId: order.id,
     amountCents: parsed.data.amountCents ?? order.totalCents,
+    // An invoice is always in the order currency (multi-currency.md §2.2).
+    currency: order.currency,
     issuedAt,
     dueAt: new Date(issuedAt.getTime() + parsed.data.dueDays * 86_400_000),
     notes: parsed.data.notes,

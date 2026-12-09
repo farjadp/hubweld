@@ -1,13 +1,27 @@
 "use client";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { formatCents } from "@/lib/money";
+import { formatAmount } from "@/lib/money";
 import { cartTotals } from "@/lib/totals";
+import type { CartQuote } from "@/lib/order-pricing";
 import { errorMessage } from "@/lib/api";
 
 type Item = { id: string; name: string; priceCents: number; quantity: number; imageUrl: string };
 
-export default function CheckoutForm({ defaultName, items }: { defaultName: string; items: Item[] }) {
+export type CurrencyOption = CartQuote;
+
+export default function CheckoutForm({ defaultName, items: listed, options }: { defaultName: string; items: Item[]; options: CurrencyOption[] }) {
+  const [currency, setCurrency] = useState(options[0]?.currency ?? "CAD");
+  const option = options.find((o) => o.currency === currency) ?? options[0];
+  // Lines in the order currency; converted lines include the FX spread.
+  const items = useMemo(
+    () => listed.map((i) => {
+      const line = option?.ok ? option.lines.find((l) => l.id === i.id) : undefined;
+      return { ...i, priceCents: line?.priceCents ?? i.priceCents, converted: line?.converted ?? false };
+    }),
+    [listed, option]
+  );
+  const money = (cents: number) => formatAmount(cents, currency);
   const router = useRouter();
   const [form, setForm] = useState({
     name: defaultName, company: "", address: "", city: "", region: "", postal: "",
@@ -21,8 +35,8 @@ export default function CheckoutForm({ defaultName, items }: { defaultName: stri
   // Priced client-side from the same helper the API uses, so the figure the
   // buyer approves is the figure the order is written with.
   const totals = useMemo(
-    () => cartTotals(items, { country: form.country, region: form.region }),
-    [items, form.country, form.region]
+    () => cartTotals(items, { country: form.country, region: form.region }, option?.ok ? option.shipping : undefined),
+    [items, form.country, form.region, option]
   );
 
   async function submit(e: React.FormEvent) {
@@ -32,7 +46,7 @@ export default function CheckoutForm({ defaultName, items }: { defaultName: stri
       const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, currency }),
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
@@ -116,11 +130,22 @@ export default function CheckoutForm({ defaultName, items }: { defaultName: stri
         </section>
 
         {err && <p className="text-sm text-brand">{err}</p>}
-        <button className="btn-primary w-full" disabled={loading}>{loading ? "Submitting…" : "Submit Order Request"}</button>
+        <button className="btn-primary w-full" disabled={loading || (option && !option.ok)}>{loading ? "Submitting…" : "Submit Order Request"}</button>
       </form>
 
       <aside className="card h-fit sticky top-24">
         <h3 className="mb-3 font-bold">Order summary</h3>
+        {options.length > 1 && (
+          <label className="mb-3 grid gap-1 text-sm">
+            <span className="text-slate-700">Pay in</span>
+            <select className="input" value={currency} onChange={(e) => setCurrency(e.target.value as typeof currency)}>
+              {options.map((o) => <option key={o.currency} value={o.currency}>{o.currency}</option>)}
+            </select>
+          </label>
+        )}
+        {option && !option.ok && (
+          <p role="alert" className="mb-3 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">{option.error}</p>
+        )}
         <ul className="mb-3 space-y-2 text-sm">
           {items.map((i) => (
             <li key={i.id} className="flex gap-2">
@@ -129,23 +154,23 @@ export default function CheckoutForm({ defaultName, items }: { defaultName: stri
               </div>
               <div className="flex-1">
                 <div className="line-clamp-2 leading-tight">{i.name}</div>
-                <div className="text-xs text-slate-500">Qty {i.quantity}</div>
+                <div className="text-xs text-slate-500">Qty {i.quantity}{i.converted && " · includes currency conversion"}</div>
               </div>
-              <div className="font-bold">{formatCents(i.priceCents * i.quantity)}</div>
+              <div className="font-bold">{money(i.priceCents * i.quantity)}</div>
             </li>
           ))}
         </ul>
         <div className="my-3 h-px bg-slate-100" />
-        <Row label="Subtotal" value={formatCents(totals.subtotalCents)} />
-        <Row label={totals.shippingCents === 0 ? "Shipping (free over $500)" : "Shipping"} value={formatCents(totals.shippingCents)} />
+        <Row label="Subtotal" value={money(totals.subtotalCents)} />
+        <Row label={totals.shippingCents === 0 ? "Shipping (free over $500)" : "Shipping"} value={money(totals.shippingCents)} />
         <Row
           label={totals.tax.label}
-          value={totals.tax.resolved ? formatCents(totals.taxCents) : "—"}
+          value={totals.tax.resolved ? money(totals.taxCents) : "—"}
         />
         <div className="my-3 h-px bg-slate-100" />
-        <Row label={totals.tax.resolved ? "Total" : "Total before tax"} value={formatCents(totals.totalCents)} bold />
+        <Row label={totals.tax.resolved ? "Total" : "Total before tax"} value={money(totals.totalCents)} bold />
         <p className="mt-3 text-xs text-slate-500">
-          Charged in Canadian dollars. Nothing is charged today — we confirm the final amount with you
+          Invoiced in {currency}. Nothing is charged today — we confirm the final amount with you
           before any payment is taken.
         </p>
       </aside>

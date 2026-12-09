@@ -8,6 +8,7 @@ import { hiddenUserIds } from "@/lib/blocks";
 import { pageParam, toProductSummary } from "@/lib/api-dto";
 import type { Paged, ProductSummary } from "@/lib/api-types";
 import { partColumns, partInput, stripUndefined } from "@/lib/parts";
+import { asCurrency, CURRENCIES } from "@/lib/currency";
 
 const schema = z.object({
   name: z.string().min(3),
@@ -16,6 +17,8 @@ const schema = z.object({
   slug: z.string().min(2).regex(/^[a-z0-9-]+$/, "Slug must be lowercase letters, numbers, and dashes"),
   categoryId: z.string().min(1),
   priceCents: z.number().int().min(0),
+  /** Listing currency; the organization's default when absent. */
+  currency: z.enum(CURRENCIES).optional(),
   stock: z.number().int().min(0),
   imageUrl: z.string().default(""),
   description: z.string().default(""),
@@ -87,8 +90,9 @@ export async function POST(req: Request) {
   const held = me.role !== "ADMIN" && !org.supplierApproved && parsed.data.status === "ACTIVE";
   const { partNumber, altPartNumbers, condition, leadTimeDays, warrantyMonths, datasheetUrl, gtin, weightGrams, countryOfOrigin, ...base } = parsed.data;
   const parts = partColumns({ partNumber, altPartNumbers, condition, leadTimeDays, warrantyMonths, datasheetUrl, gtin, weightGrams, countryOfOrigin });
+  const currency = base.currency ?? asCurrency((await prisma.organization.findUnique({ where: { id: org.orgId }, select: { defaultCurrency: true } }))?.defaultCurrency);
   const product = await prisma.product.create({
-    data: { ...base, ...stripUndefined(parts), status: held ? "DRAFT" : base.status, supplierId: me.id, organizationId: org.orgId },
+    data: { ...base, currency, ...stripUndefined(parts), status: held ? "DRAFT" : base.status, supplierId: me.id, organizationId: org.orgId },
   });
   return NextResponse.json({ id: product.id, status: product.status, ...(held ? { notice: AWAITING_SELLER_APPROVAL } : {}) });
 }

@@ -13,6 +13,7 @@ import type { Prisma, Product } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { CONDITIONS, normalisePart, partColumns, partInput, type Condition } from "@/lib/parts";
 import { readSheet, SheetError, type Grid } from "@/lib/sheet";
+import { CURRENCIES, isCurrency } from "@/lib/currency";
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 export const MAX_ROWS = 5_000;
@@ -227,11 +228,11 @@ export type Analysis = {
 
 type Existing = Pick<Product,
   "id" | "sku" | "partKey" | "partNumber" | "altPartNumbers" | "name" | "description" | "brand" | "priceCents" | "stock" |
-  "categoryId" | "condition" | "leadTimeDays" | "warrantyMonths" | "datasheetUrl" | "gtin" | "weightGrams" | "countryOfOrigin" | "imageUrl">;
+  "categoryId" | "condition" | "currency" | "leadTimeDays" | "warrantyMonths" | "datasheetUrl" | "gtin" | "weightGrams" | "countryOfOrigin" | "imageUrl">;
 
 const COMPARE: Array<keyof Existing> = [
   "partNumber", "altPartNumbers", "name", "description", "brand", "priceCents", "stock", "categoryId", "condition",
-  "leadTimeDays", "warrantyMonths", "datasheetUrl", "gtin", "weightGrams", "countryOfOrigin", "imageUrl", "sku",
+  "leadTimeDays", "warrantyMonths", "datasheetUrl", "gtin", "weightGrams", "countryOfOrigin", "imageUrl", "sku", "currency",
 ];
 
 /** The supplier's own catalogue, indexed the way rows are matched. */
@@ -326,8 +327,13 @@ export async function analyse(orgId: string, grid: Grid, mapping: Mapping): Prom
       else { condition = c; data.condition = c; }
     } else if (col.condition !== undefined) data.condition = "NEW";
 
+    // The listing currency; a new product without one gets the company default.
     const currency = get("currency");
-    if (currency && currency.toUpperCase() !== "CAD") fail("currency", "Prices are in CAD for now; other currencies come with multi-currency listing.");
+    if (currency) {
+      const c = currency.toUpperCase().replace(/[^A-Z]/g, "");
+      if (isCurrency(c)) data.currency = c;
+      else fail("currency", `Unknown currency "${currency}". Use one of ${CURRENCIES.join(", ")}.`);
+    }
 
     const optional: Array<[Field, (s: string) => unknown]> = [
       ["altPartNumbers", (s) => s],
@@ -435,6 +441,8 @@ export async function applyRows(args: {
   const errors: CellError[] = rowErrors(analysis.rows);
   let created = 0, updated = 0, failed = analysis.counts.error;
   const writes = analysis.rows.filter((r) => r.action === "create" || r.action === "update");
+  const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { defaultCurrency: true } });
+  const defaultCurrency = isCurrency(org?.defaultCurrency) ? org!.defaultCurrency : "CAD";
   const takenSlugs = new Set<string>();
 
   for (let i = 0; i < writes.length; i += CHUNK) {
@@ -458,6 +466,7 @@ export async function applyRows(args: {
             const d = r.data as Record<string, unknown>;
             await tx.product.create({
               data: {
+                currency: defaultCurrency,
                 ...(d as object),
                 name: d.name as string,
                 slug: slugFor(r),

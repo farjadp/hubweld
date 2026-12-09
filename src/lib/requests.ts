@@ -2,6 +2,8 @@ import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { takeStock } from "@/lib/orders";
 import { createPayouts } from "@/lib/payouts";
+import { CAD_ONLY, lineFields, toCad, unitPrice, type OrderPricing } from "@/lib/order-money";
+import { CURRENCIES } from "@/lib/currency";
 import { feeRates, payoutAmounts } from "@/lib/commission";
 import { taxQuoteFor } from "@/lib/totals";
 
@@ -166,6 +168,8 @@ export const quoteLineInput = z.object({
 });
 
 export const quoteInput = z.object({
+  /** The quote currency; the organization's default currency when absent. */
+  currency: z.enum(CURRENCIES).optional(),
   shippingCents: z.number().int().min(0).max(100_000_000).default(0),
   leadTimeDays: z.number().int().min(0).max(365),
   validUntil: z.coerce.date(),
@@ -191,6 +195,8 @@ export const awardInput = z.object({
   ship: shipInput,
   paymentMethod: z.enum(["contact", "net30"]).default("contact"),
   notes: z.string().trim().max(2000).default(""),
+  /** The order currency; must be enabled in /admin/settings. */
+  currency: z.string().default("CAD"),
 });
 export type AwardInput = z.infer<typeof awardInput>;
 
@@ -256,8 +262,9 @@ export type AwardResult = {
  */
 export async function awardQuote(
   tx: Tx,
-  args: { requestId: string; actor: { id: string; role: string; buyerOrgId: string | null }; input: AwardInput; now?: Date }
+  args: { requestId: string; actor: { id: string; role: string; buyerOrgId: string | null }; input: AwardInput; now?: Date; pricing?: OrderPricing }
 ): Promise<AwardResult> {
+  const pricing = args.pricing ?? CAD_ONLY;
   const now = args.now ?? new Date();
   const { input } = args;
   const request = await tx.request.findUnique({ where: { id: args.requestId }, select: { id: true, buyerId: true, buyerOrgId: true, title: true, status: true, closesAt: true } });
@@ -279,8 +286,12 @@ export async function awardQuote(
   if (quote.status !== "SUBMITTED") throw new RequestError(409, "That quote was withdrawn.");
   if (quote.validUntil.getTime() < now.getTime()) throw new RequestError(409, "That quote has expired. Ask the supplier to renew it.");
 
-  const goods = quoteSubtotal(quote.lines);
-  const freight = quote.shippingCents;
+  // The quote is in its own currency; the order is in the order currency,
+  // converted with the spread and the rates frozen on the order.
+  if (!(quote.currency in pricing.rates)) throw new RequestError(503, "Rates are being updated, please try again shortly.");
+  const priced = quote.lines.map((l) => ({ line: l, ...lineFields(pricing, l.unitPriceCents, quote.currency) }));
+  const goods = priced.reduce((a, p) => a + p.priceCents * p.line.quantity, 0);
+  const freight = unitPrice(pricing, quote.shippingCents, quote.currency);
   const tax = Math.round((goods + freight) * taxQuoteFor({ country: input.ship.country, region: input.ship.region }).rate);
   const { requestBps } = feeRates();
 
@@ -297,6 +308,10 @@ export async function awardQuote(
       shippingCents: freight,
       taxCents: tax,
       totalCents: goods + freight + tax,
+      currency: pricing.orderCurrency,
+      fxRateMicros: pricing.fxRateMicros,
+      fxSpreadBps: pricing.spreadBps,
+      totalCadCents: toCad(pricing, goods + freight + tax),
       commissionBps: requestBps,
       commissionCents: payoutAmounts(goods, freight, requestBps).commissionCents,
       shipName: input.ship.name,
@@ -309,13 +324,13 @@ export async function awardQuote(
       shipPhone: input.ship.phone,
       notes: [`Request "${request.title}"`, input.notes].filter(Boolean).join(" — "),
       items: {
-        create: quote.lines.map((l) => ({
+        create: priced.map(({ line: l, ...money }) => ({
           supplierId: quote.supplierId,
           supplierOrgId: quote.supplierOrgId,
           productId: l.productId ?? null,
           nameSnapshot: lineName(l),
-          priceCents: l.unitPriceCents,
           quantity: l.quantity,
+          ...money,
         })),
       },
     },
@@ -323,7 +338,7 @@ export async function awardQuote(
 
   // A line quoted from the supplier's catalogue takes real stock, guarded.
   await takeStock(tx, quote.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, name: lineName(l) })));
-  await createPayouts(tx, order.id, { [quote.supplierOrgId]: freight });
+  await createPayouts(tx, order.id, { [quote.supplierOrgId]: { cents: quote.shippingCents, currency: quote.currency } }, pricing.rates);
 
   await tx.quote.update({ where: { id: quote.id }, data: { status: "ACCEPTED" } });
   const losers = await tx.quote.findMany({
@@ -372,6 +387,8 @@ export type QuoteView = {
   verified: boolean;
   completedOrders: number;
   status: string;
+  /** The quote currency; every amount on the quote is in it. */
+  currency: string;
   shippingCents: number;
   leadTimeDays: number;
   validUntil: string;
@@ -466,6 +483,7 @@ export function requestForViewer(
       verified: !!q.supplier.supplierProfile?.approved,
       completedOrders: opts.completedOrders?.[q.supplierId] ?? 0,
       status: q.status,
+      currency: q.currency,
       shippingCents: q.shippingCents,
       leadTimeDays: q.leadTimeDays,
       validUntil: q.validUntil.toISOString(),

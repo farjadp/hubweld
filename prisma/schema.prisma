@@ -168,7 +168,9 @@ model Product {
   brand       String   @default("")
   sku         String   @default("")
   description String   @default("")
-  priceCents  Int      // in cents, CAD (the settlement currency)
+  priceCents  Int      // in cents of `currency`
+  /// Listing currency (docs/specs/multi-currency.md): CAD | USD | EUR | AED | TRY.
+  currency    String   @default("CAD")
   stock       Int      @default(0)
   imageUrl    String   @default("")
   specsJson   String   @default("{}") // JSON string for specs
@@ -258,6 +260,15 @@ model Order {
   commissionCents   Int @default(0)
   buyerPremiumBps   Int @default(0)
   buyerPremiumCents Int @default(0) // included in totalCents
+  /// Every *Cents above is in this currency (docs/specs/multi-currency.md §2).
+  currency           String @default("CAD")
+  /// Order currency per 1 CAD at creation, in millionths; 1000000 for CAD.
+  fxRateMicros       Int    @default(1000000)
+  /// FX spread on converted lines, copied from settings at creation.
+  fxSpreadBps        Int    @default(0)
+  /// Ledger values in CAD, fixed at creation.
+  totalCadCents      Int    @default(0)
+  commissionCadCents Int    @default(0)
   createdAt     DateTime @default(now())
   items         OrderItem[]
   invoices      Invoice[]
@@ -277,7 +288,8 @@ model Invoice {
   number      String    @unique // INV-2026-0001
   orderId     String
   order       Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  amountCents Int       // CAD
+  amountCents Int       // in `currency`
+  currency    String    @default("CAD") // always the order currency
   status      String    @default("ISSUED") // ISSUED | PAID | VOID
   issuedAt    DateTime  @default(now())
   dueAt       DateTime?
@@ -298,7 +310,10 @@ model Payment {
   invoiceId       String
   invoice         Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   method          String   // EXCHANGE | BANK_TRANSFER | CARD | CASH | OTHER
-  amountCents     Int      // CAD credited
+  amountCents     Int      // credited, in the invoice currency
+  currency        String   @default("CAD")
+  /// What reached HubWeld's CAD account, when known.
+  cadCreditedCents Int?
   paidAt          DateTime
   exchangeName    String   @default("")
   exchangeBranch  String   @default("")
@@ -328,6 +343,11 @@ model OrderItem {
   supplierOrg   Organization @relation("SupplierOrgItems", fields: [supplierOrgId], references: [id], onDelete: Restrict)
   nameSnapshot String
   priceCents   Int
+  /// The seller's own unit price and currency: the basis of its payout.
+  listCurrency     String @default("CAD")
+  listPriceCents   Int    @default(0)
+  /// List currency per 1 CAD at creation, in millionths.
+  listFxRateMicros Int    @default(1000000)
   quantity     Int
   status       String   @default("PENDING") // PENDING | FULFILLED | CANCELLED
   // When the supplier marked it shipped; starts the payout clock.
@@ -352,6 +372,10 @@ model SupplierPayout {
   grossCents      Int       // goods + freight
   commissionCents Int       @default(0)
   netCents        Int       // gross - commission: what HubWeld sends
+  /// The supplier organization's payout currency at order creation; amounts above are in it.
+  currency        String    @default("CAD")
+  /// Payout currency per 1 CAD at creation, in millionths.
+  fxRateMicros    Int       @default(1000000)
   status          String    @default("ON_HOLD") // ON_HOLD | DUE | PAID | CANCELLED
   dueAt           DateTime?
   paidAt          DateTime?
@@ -578,7 +602,8 @@ model Quote {
   // One quote per supplier organization; supplierId is who last submitted it.
   supplierOrgId String
   supplierOrg   Organization @relation("SupplierOrgQuotes", fields: [supplierOrgId], references: [id], onDelete: Restrict)
-  shippingCents Int         @default(0) // the supplier's freight price, CAD
+  shippingCents Int         @default(0) // the supplier's freight price, in `currency`
+  currency      String      @default("CAD")
   leadTimeDays  Int
   validUntil    DateTime
   note          String      @default("")
@@ -711,4 +736,35 @@ model ImportBatch {
   products       Product[]
 
   @@index([organizationId, createdAt])
+}
+
+/// Daily exchange rates: units of `currency` per 1 CAD (docs/specs/multi-currency.md §4).
+model FxRate {
+  id         String   @id @default(cuid())
+  currency   String
+  rateMicros Int
+  source     String
+  asOf       DateTime
+  createdAt  DateTime @default(now())
+
+  @@unique([currency, asOf])
+}
+
+/// Business settings ops edits in /admin/settings (multi-currency.md §5).
+model AppSetting {
+  key         String   @id
+  valueJson   String
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}
+
+model AppSettingChange {
+  id          String   @id @default(cuid())
+  key         String
+  beforeJson  String
+  afterJson   String
+  changedById String
+  createdAt   DateTime @default(now())
+
+  @@index([key, createdAt])
 }

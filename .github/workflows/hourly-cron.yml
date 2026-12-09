@@ -2,7 +2,8 @@ name: Hourly jobs
 
 # Time-based work the app cannot trigger itself. Each endpoint is idempotent,
 # so a skipped or doubled run is harmless. Later: close-auctions
-# (docs/specs/surplus-auction.md).
+# (docs/specs/surplus-auction.md). fx-rates stores at most one set of rates
+# a day (docs/specs/multi-currency.md §4).
 on:
   schedule:
     - cron: '17 * * * *'
@@ -36,3 +37,17 @@ jobs:
             exit 1
           fi
           curl -fsS -H "Authorization: Bearer ${CRON_SECRET}" "https://${PRODUCTION_DOMAIN}/api/cron/close-requests"
+
+  fx-rates:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Store today's exchange rates (skipped while they are fresh)
+        env:
+          PRODUCTION_DOMAIN: ${{ secrets.PRODUCTION_DOMAIN }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$PRODUCTION_DOMAIN" ] || [ -z "$CRON_SECRET" ]; then
+            echo "PRODUCTION_DOMAIN or CRON_SECRET is missing from GitHub Secrets."
+            exit 1
+          fi
+          curl -fsS -H "Authorization: Bearer ${CRON_SECRET}" "https://${PRODUCTION_DOMAIN}/api/cron/fx-rates"

@@ -6,6 +6,9 @@ import { notifyUsers } from "@/lib/push";
 import { orderReference } from "@/lib/api-dto";
 import { StockError } from "@/lib/orders";
 import { awardInput, awardQuote, RequestError } from "@/lib/requests";
+import { CurrencyError, pricingFor } from "@/lib/order-pricing";
+import { FxError } from "@/lib/fx";
+import { asCurrency } from "@/lib/currency";
 import { sendOrderAlertToOps, sendOrderAlertToSupplier, sendOrderReceivedToBuyer, type OrderForEmail } from "@/lib/order-emails";
 
 export const dynamic = "force-dynamic";
@@ -26,9 +29,22 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   if (denied) return denied;
   const actor = { id: me.id, role: me.role, buyerOrgId: buyerOrgIdFor(org) };
 
+  // Rates and settings are read before the transaction: the quote's currency,
+  // the order currency and the supplier's payout currency must all be fresh.
+  const quoted = await prisma.quote.findUnique({ where: { id: parsed.data.quoteId }, select: { currency: true, supplierOrgId: true, requestId: true } });
+  if (!quoted || quoted.requestId !== params.id) return NextResponse.json({ error: "Quote not found" }, { status: 404 });
+  let pricing;
+  try {
+    pricing = await pricingFor({ orderCurrency: parsed.data.currency, listCurrencies: [quoted.currency], supplierOrgIds: [quoted.supplierOrgId] });
+  } catch (e) {
+    if (e instanceof CurrencyError) return NextResponse.json({ error: e.message }, { status: 400 });
+    if (e instanceof FxError) return NextResponse.json({ error: e.message }, { status: 503 });
+    throw e;
+  }
+
   let result;
   try {
-    result = await prisma.$transaction((tx) => awardQuote(tx, { requestId: params.id, actor, input: parsed.data }));
+    result = await prisma.$transaction((tx) => awardQuote(tx, { requestId: params.id, actor, input: parsed.data, pricing }));
   } catch (e) {
     if (e instanceof RequestError) return NextResponse.json({ error: e.message }, { status: e.status });
     if (e instanceof StockError) {
@@ -56,6 +72,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     buyerName: order.shipName,
     buyerEmail: order.buyer.email,
     paymentMethod: order.paymentMethod as "contact" | "net30",
+    currency: asCurrency(order.currency),
     items: order.items.map((i) => ({ name: i.nameSnapshot, quantity: i.quantity, priceCents: i.priceCents, supplierId: i.supplierId, supplier: supplierName })),
     subtotalCents: order.subtotalCents,
     shippingCents: order.shippingCents,

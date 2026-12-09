@@ -34,7 +34,7 @@ export default async function EditProductPage({ params }: { params: { id: string
         categories={categories.map((c) => ({ id: c.id, name: `${c.parent?.name} → ${c.name}` }))}
         initial={{
           name: product.name, brand: product.brand, sku: product.sku, slug: product.slug,
-          categoryId: product.categoryId, priceCents: product.priceCents, stock: product.stock,
+          categoryId: product.categoryId, priceCents: product.priceCents, currency: product.currency, stock: product.stock,
           imageUrl: product.imageUrl, description: product.description, status: product.status,
           featured: product.featured,
           partNumber: product.partNumber, altPartNumbers: product.altPartNumbers, condition: product.condition,

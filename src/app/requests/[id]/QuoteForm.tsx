@@ -2,7 +2,8 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { mutate, errorMessage } from "@/lib/api";
-import { formatCents } from "@/lib/money";
+import { formatAmount } from "@/lib/money";
+import { CURRENCIES, CURRENCY_LABEL, asCurrency } from "@/lib/currency";
 import { feeCents, formatBps } from "@/lib/commission";
 import { CONDITION_LABEL, QUOTE_VALID_AFTER_CLOSE_DAYS, type Condition } from "@/lib/requests";
 import { dateInputValue, toCents } from "../format";
@@ -23,7 +24,7 @@ export default function QuoteForm({
   acceptSubstitute: boolean;
   closesAt: string;
   commissionBps: number;
-  existing: null | { shippingCents: number; leadTimeDays: number; validUntil: string; note: string; status: string; lines: ExistingLine[] };
+  existing: null | { currency?: string; shippingCents: number; leadTimeDays: number; validUntil: string; note: string; status: string; lines: ExistingLine[] };
 }) {
   const router = useRouter();
   const minValid = new Date(new Date(closesAt).getTime() + QUOTE_VALID_AFTER_CLOSE_DAYS * 86_400_000);
@@ -42,6 +43,10 @@ export default function QuoteForm({
     })
   );
   const [freight, setFreight] = useState(existing ? (existing.shippingCents / 100).toFixed(2) : "0");
+  // Empty: the company's default currency, set by the server.
+  const [currency, setCurrency] = useState(existing?.currency ?? "");
+  const formatCents = (c: number) => formatAmount(c, asCurrency(currency || "CAD"));
+  const curLabel = currency || "your company currency";
   const [lead, setLead] = useState(String(existing?.leadTimeDays ?? 5));
   const [validOn, setValidOn] = useState(
     existing ? dateInputValue(new Date(existing.validUntil)) : dateInputValue(new Date(minValid.getTime() + 7 * 86_400_000))
@@ -75,6 +80,7 @@ export default function QuoteForm({
       await mutate(`/api/requests/${requestId}/quote`, {
         method: "PUT",
         body: {
+          ...(currency ? { currency } : {}),
           shippingCents: freightCents,
           leadTimeDays: Number(lead),
           // End of the chosen day, the supplier's own time.
@@ -139,7 +145,7 @@ export default function QuoteForm({
                     <input id={`q-${i}`} className="input" type="number" min={1} max={it.quantity} required value={l.quantity} onChange={(e) => setLine(i, { quantity: e.target.value })} />
                   </div>
                   <div>
-                    <label className="label" htmlFor={`p-${i}`}>Unit price, CAD</label>
+                    <label className="label" htmlFor={`p-${i}`}>Unit price, {curLabel}</label>
                     <input id={`p-${i}`} className="input" inputMode="decimal" required value={l.price} onChange={(e) => setLine(i, { price: e.target.value })} placeholder="0.00" />
                   </div>
                   <div>
@@ -178,9 +184,18 @@ export default function QuoteForm({
         })}
       </ul>
 
+      <div>
+        <label className="label" htmlFor="quote-currency">Quote currency</label>
+        <select id="quote-currency" className="input w-56" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+          <option value="">Company default</option>
+          {CURRENCIES.map((c) => <option key={c} value={c}>{CURRENCY_LABEL[c]}</option>)}
+        </select>
+        <p className="mt-1 text-xs text-slate-500">Every price on this quote is in this currency. Buyers see a converted estimate.</p>
+      </div>
+
       <div className="grid gap-3 sm:grid-cols-3">
         <div>
-          <label className="label" htmlFor="freight">Freight, CAD</label>
+          <label className="label" htmlFor="freight">Freight, {curLabel}</label>
           <input id="freight" className="input" inputMode="decimal" value={freight} onChange={(e) => setFreight(e.target.value)} />
         </div>
         <div>

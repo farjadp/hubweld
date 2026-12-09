@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { mutate, errorMessage } from "@/lib/api";
-import { formatCents } from "@/lib/money";
+import { formatAmount } from "@/lib/money";
+import { asCurrency } from "@/lib/currency";
 import { taxQuoteFor } from "@/lib/totals";
 
 type Ship = { name: string; company: string; address: string; city: string; region: string; postal: string; country: string; phone: string };
@@ -12,8 +13,10 @@ type Ship = { name: string; company: string; address: string; city: string; regi
  * total the buyer will be invoiced, and creates the order.
  */
 export default function AwardButton({
-  requestId, quoteId, label, goodsCents, freightCents, defaults,
+  requestId, quoteId, label, goodsCents, freightCents, currency = "CAD", defaults,
 }: {
+  /** The quote currency; the order is invoiced in CAD, converted at award. */
+  currency?: string;
   requestId: string;
   quoteId: string;
   label: string;
@@ -21,6 +24,7 @@ export default function AwardButton({
   freightCents: number;
   defaults: Ship;
 }) {
+  const formatCents = (c: number) => formatAmount(c, asCurrency(currency));
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [ship, setShip] = useState<Ship>(defaults);
@@ -93,6 +97,7 @@ export default function AwardButton({
           <div className="flex justify-between"><dt className="text-slate-600">{tax.label}</dt><dd className="font-mono">{tax.resolved ? formatCents(taxCents) : "—"}</dd></div>
           <div className="flex justify-between border-t border-slate-200 pt-1 font-bold"><dt>Total, estimate</dt><dd className="font-mono">{formatCents(goodsCents + freightCents + taxCents)}</dd></div>
         </dl>
+        {currency !== "CAD" && <p className="text-xs text-slate-600">This quote is in {currency}. The order is invoiced in CAD, converted when you place it, including a currency conversion fee.</p>}
         {err && <p className="text-sm text-brand" role="alert">{err}</p>}
         <div className="flex gap-2">
           <button className="btn-primary" disabled={busy}>{busy ? "Placing order…" : "Place order"}</button>

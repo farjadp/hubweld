@@ -1,8 +1,9 @@
+import { asCurrency } from "@/lib/currency";
 import { prisma } from "@/lib/prisma";
 import { conditionLabel, leadTimeLabel } from "@/lib/parts";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { formatCents } from "@/lib/money";
+import { formatAmount, formatCents } from "@/lib/money";
 import { getDisplayCurrency } from "@/lib/currency.server";
 import { BASE_CURRENCY } from "@/lib/currency";
 import AddToCartButton from "./AddToCartButton";
@@ -55,8 +56,8 @@ export default async function ProductPage({ params }: { params: { slug: string }
     brand: { "@type": "Brand", name: p.brand },
     offers: {
       "@type": "Offer",
-      // Always the settlement currency, never the viewer's display choice.
-      priceCurrency: BASE_CURRENCY,
+      // The listing currency, never the viewer's display choice.
+      priceCurrency: asCurrency(p.currency),
       price: (p.priceCents / 100).toFixed(2),
       availability: p.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/PreOrder",
     },
@@ -83,11 +84,17 @@ export default async function ProductPage({ params }: { params: { slug: string }
             {p.sku && <span>SKU <span className="font-mono">{p.sku}</span></span>}
             {p.condition !== "NEW" && <span className="badge bg-amber-100 text-amber-800">{conditionLabel(p.condition)}</span>}
           </div>
-          <div className="mt-6 text-4xl font-black text-slate-900">{formatCents(p.priceCents, currency)}</div>
-          {currency !== BASE_CURRENCY && (
+          {/* The listing currency is what the seller set; anything else is an indicative conversion. */}
+          <div className="mt-6 text-4xl font-black text-slate-900">
+            {formatAmount(p.priceCents, asCurrency(p.currency))} <span className="text-base font-bold text-slate-500">{asCurrency(p.currency)}</span>
+          </div>
+          {currency !== asCurrency(p.currency) && (
             <div className="mt-1.5 font-mono text-[11px] uppercase tracking-wider text-slate-500">
-              Indicative — charged as {formatCents(p.priceCents)} {BASE_CURRENCY}
+              ≈ {formatCents(p.priceCents, currency, asCurrency(p.currency))} {currency} · indicative
             </div>
+          )}
+          {asCurrency(p.currency) !== BASE_CURRENCY && (
+            <div className="mt-1 text-xs text-slate-500">Orders are invoiced in {BASE_CURRENCY}; the price is converted at checkout and includes a currency conversion fee.</div>
           )}
           <div className="mt-1 text-sm text-slate-600">
             {p.stock > 0
@@ -147,7 +154,7 @@ export default async function ProductPage({ params }: { params: { slug: string }
                 <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100">{r.imageUrl && <img loading="lazy" decoding="async" src={r.imageUrl} alt={r.name} className="h-full w-full object-cover transition group-hover:scale-105" />}</div>
                 <div className="flex flex-1 flex-col gap-1 p-4">
                   <h3 className="line-clamp-2 text-sm font-bold leading-tight">{r.name}</h3>
-                  <div className="mt-auto pt-2 font-black text-slate-900">{formatCents(r.priceCents, currency)}</div>
+                  <div className="mt-auto pt-2 font-black text-slate-900">{formatCents(r.priceCents, currency, asCurrency(r.currency))}</div>
                 </div>
               </Link>
             ))}

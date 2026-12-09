@@ -1,9 +1,12 @@
 import { SITE_URL } from "@/lib/site";
 import { formatAmount } from "@/lib/money";
+import { asCurrency, type Currency } from "@/lib/currency";
 import { sendMailSafe, opsAddress } from "@/lib/email";
 import { layout, button, notice, itemsTable, addressBlock, escapeHtml, type LineItem } from "@/lib/email-templates";
 
 export type OrderForEmail = {
+  /** The order currency; CAD when absent. */
+  currency?: Currency;
   id: string;
   reference: string;
   buyerName: string;
@@ -28,6 +31,8 @@ export type OrderForEmail = {
 };
 
 const P = (t: string) => `<p style="margin:0 0 14px 0;">${t}</p>`;
+
+const cur = (o: { currency?: string }) => asCurrency(o.currency);
 
 function addressLines(s: OrderForEmail["ship"]): string[] {
   return [
@@ -86,12 +91,12 @@ export async function sendOrderReceivedToBuyer(order: OrderForEmail) {
       : `You asked us to contact you to arrange payment.`,
     ``,
     `Items:`,
-    ...order.items.map((i) => `  ${i.quantity} x ${i.name} — ${formatAmount(i.priceCents * i.quantity)}`),
+    ...order.items.map((i) => `  ${i.quantity} x ${i.name} — ${formatAmount(i.priceCents * i.quantity, cur(order))}`),
     ``,
-    `Subtotal ${formatAmount(order.subtotalCents)}`,
-    `Shipping ${formatAmount(order.shippingCents)}`,
-    `Tax      ${formatAmount(order.taxCents)}`,
-    `Total    ${formatAmount(order.totalCents)} CAD`,
+    `Subtotal ${formatAmount(order.subtotalCents, cur(order))}`,
+    `Shipping ${formatAmount(order.shippingCents, cur(order))}`,
+    `Tax      ${formatAmount(order.taxCents, cur(order))}`,
+    `Total    ${formatAmount(order.totalCents, cur(order))} ${cur(order)}`,
     ``,
     `Ship to: ${addressLines(order.ship).filter(Boolean).join(", ")}`,
     ``,
@@ -112,14 +117,14 @@ export async function sendOrderAlertToOps(order: OrderForEmail) {
     // both suppliers were emailed and the team was not.
     console.error(
       `[email] OPS_EMAIL and EMAIL_FROM are both unset — nobody was told about order ${order.reference} ` +
-        `(${order.buyerName} <${order.buyerEmail}>, ${formatAmount(order.totalCents)}). ` +
+        `(${order.buyerName} <${order.buyerEmail}>, ${formatAmount(order.totalCents, cur(order))}). ` +
         `The buyer was promised a follow-up call.`
     );
     return;
   }
 
   const html = layout({
-    preheader: `${order.buyerName} placed order ${order.reference} for ${formatAmount(order.totalCents)} — needs a follow-up call.`,
+    preheader: `${order.buyerName} placed order ${order.reference} for ${formatAmount(order.totalCents, cur(order))} — needs a follow-up call.`,
     heading: `Action: call ${order.reference}`,
     body: `
       ${notice(
@@ -152,9 +157,9 @@ export async function sendOrderAlertToOps(order: OrderForEmail) {
     ``,
     `${order.buyerName} <${order.buyerEmail}>${order.ship.phone ? ` — ${order.ship.phone}` : ""}`,
     ``,
-    ...order.items.map((i) => `  ${i.quantity} x ${i.name} — ${formatAmount(i.priceCents * i.quantity)}`),
+    ...order.items.map((i) => `  ${i.quantity} x ${i.name} — ${formatAmount(i.priceCents * i.quantity, cur(order))}`),
     ``,
-    `Total ${formatAmount(order.totalCents)} CAD`,
+    `Total ${formatAmount(order.totalCents, cur(order))} ${cur(order)}`,
     `Ship to: ${addressLines(order.ship).filter(Boolean).join(", ")}`,
     ``,
     `${SITE_URL}/admin/orders`,
@@ -163,7 +168,7 @@ export async function sendOrderAlertToOps(order: OrderForEmail) {
   await sendMailSafe({
     to,
     replyTo: order.buyerEmail,
-    subject: `[Action] Order ${order.reference} — ${formatAmount(order.totalCents)} — ${
+    subject: `[Action] Order ${order.reference} — ${formatAmount(order.totalCents, cur(order))} — ${
       order.paymentMethod === "net30" ? "Net 30 requested" : "payment to arrange"
     }`,
     html,
@@ -197,7 +202,7 @@ export async function sendOrderAlertToSupplier(
     ``,
     `DO NOT SHIP YET — payment is being arranged with the buyer directly.`,
     ``,
-    ...supplier.items.map((i) => `  ${i.quantity} x ${i.name} — ${formatAmount(i.priceCents * i.quantity)}`),
+    ...supplier.items.map((i) => `  ${i.quantity} x ${i.name} — ${formatAmount(i.priceCents * i.quantity, cur(order))}`),
     ``,
     `Ship to: ${addressLines(order.ship).filter(Boolean).join(", ")}`,
     ``,

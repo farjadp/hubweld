@@ -8,6 +8,7 @@ import { toProductSummary } from "@/lib/api-dto";
 import { hiddenUserIds } from "@/lib/blocks";
 import type { ProductDetail } from "@/lib/api-types";
 import { partColumns, partInput, stripUndefined } from "@/lib/parts";
+import { CURRENCIES } from "@/lib/currency";
 
 const patchSchema = z.object({
   name: z.string().min(3).optional(),
@@ -16,6 +17,7 @@ const patchSchema = z.object({
   slug: z.string().min(2).regex(/^[a-z0-9-]+$/).optional(),
   categoryId: z.string().optional(),
   priceCents: z.number().int().min(0).optional(),
+  currency: z.enum(CURRENCIES).optional(),
   stock: z.number().int().min(0).optional(),
   imageUrl: z.string().optional(),
   description: z.string().optional(),

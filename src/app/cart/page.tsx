@@ -2,7 +2,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { getOrCreateCart, cartTotals } from "@/lib/cart";
-import { formatCents } from "@/lib/money";
+import { formatAmount } from "@/lib/money";
+import { orderCurrencies, quoteCart } from "@/lib/order-pricing";
 import Link from "next/link";
 import CartItems from "./CartItems";
 
@@ -14,12 +15,19 @@ export default async function CartPage() {
   const me = session.user as any;
   const cart = await getOrCreateCart(me.id);
 
-  const items = cart.items.map((i) => ({
-    id: i.id, productId: i.productId, slug: i.product.slug, name: i.product.name,
-    imageUrl: i.product.imageUrl, priceCents: i.product.priceCents, quantity: i.quantity,
-    stock: i.product.stock,
-  }));
-  const totals = cartTotals(items);
+  // Priced in the first enabled order currency (CAD), conversions included.
+  const quote = cart.items.length ? await quoteCart(cart.items, (await orderCurrencies())[0]) : null;
+  const currency = quote?.currency ?? "CAD";
+  const items = cart.items.map((i) => {
+    const line = quote?.ok ? quote.lines.find((l) => l.id === i.id) : undefined;
+    return {
+      id: i.id, productId: i.productId, slug: i.product.slug, name: i.product.name,
+      imageUrl: i.product.imageUrl, priceCents: line?.priceCents ?? i.product.priceCents, quantity: i.quantity,
+      stock: i.product.stock, converted: line?.converted ?? false,
+    };
+  });
+  const totals = cartTotals(items, {}, quote?.ok ? quote.shipping : undefined);
+  const formatCents = (c: number) => formatAmount(c, currency);
 
   return (
     <div>
@@ -31,9 +39,10 @@ export default async function CartPage() {
         </div>
       ) : (
         <div className="grid gap-6 md:grid-cols-[1fr_320px]">
-          <CartItems initial={items} />
+          <CartItems initial={items} currency={currency} />
           <aside className="card h-fit sticky top-24">
             <h3 className="mb-3 font-bold">Order summary</h3>
+            {quote && !quote.ok && <p role="alert" className="mb-2 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">{quote.error}</p>}
             <Row label="Subtotal" value={formatCents(totals.subtotalCents)} />
             <Row label={totals.shippingCents === 0 ? "Shipping (free over $500)" : "Shipping (est.)"} value={formatCents(totals.shippingCents)} />
             {/* No shipping address yet, so there is no province to tax against. */}

@@ -2,7 +2,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { getOrCreateCart } from "@/lib/cart";
-import CheckoutForm from "./CheckoutForm";
+import CheckoutForm, { type CurrencyOption } from "./CheckoutForm";
+import { orderCurrencies, quoteCart } from "@/lib/order-pricing";
 import { actingOrg, AWAITING_BUYER_APPROVAL, hasScope } from "@/lib/org";
 
 export const dynamic = "force-dynamic";
@@ -43,10 +44,14 @@ export default async function CheckoutPage() {
     );
   }
 
+  // One priced version of the cart per enabled order currency; the buyer
+  // picks one (the choice is hidden while CAD is the only one).
+  const options: CurrencyOption[] = await Promise.all((await orderCurrencies()).map((c) => quoteCart(cart.items, c)));
+
   return (
     <div>
       <h1 className="mb-6 text-3xl font-black tracking-tight">Checkout</h1>
-      <CheckoutForm defaultName={me.name} items={items} />
+      <CheckoutForm defaultName={me.name} items={items} options={options} />
     </div>
   );
 }

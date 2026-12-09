@@ -16,6 +16,8 @@ const schema = z
     localAmount: z.number().positive().nullable().optional(),
     localFee: z.number().min(0).nullable().optional(),
     rate: z.number().positive().nullable().optional(),
+    /** What reached HubWeld's CAD account, when known (for non-CAD invoices). */
+    cadCreditedCents: z.number().int().positive().nullable().optional(),
     reference: z.string().max(200).default(""),
     notes: z.string().max(2000).default(""),
   })
@@ -46,7 +48,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
   const outstanding = invoice.amountCents - invoice.payments.reduce((a, p) => a + p.amountCents, 0);
   if (d.amountCents > outstanding) {
-    return NextResponse.json({ error: `Only ${(outstanding / 100).toFixed(2)} CAD is outstanding on this invoice` }, { status: 400 });
+    return NextResponse.json({ error: `Only ${(outstanding / 100).toFixed(2)} ${invoice.currency} is outstanding on this invoice` }, { status: 400 });
   }
 
   const result = await prisma.$transaction(async (tx) => {
@@ -55,6 +57,9 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         invoiceId: invoice.id,
         method: d.method,
         amountCents: d.amountCents,
+        currency: invoice.currency,
+        // A CAD invoice is credited in CAD by definition.
+        cadCreditedCents: invoice.currency === "CAD" ? d.amountCents : d.cadCreditedCents ?? null,
         paidAt: d.paidAt,
         exchangeName: d.exchangeName.trim(),
         exchangeBranch: d.exchangeBranch.trim(),

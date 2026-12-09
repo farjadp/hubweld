@@ -2,10 +2,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CONDITIONS, CONDITION_LABELS } from "@/lib/parts";
+import { CURRENCIES, CURRENCY_LABEL } from "@/lib/currency";
 
 type Initial = {
   name: string; brand: string; sku: string; slug: string; categoryId: string;
-  priceCents: number; stock: number; imageUrl: string; description: string;
+  priceCents: number; currency?: string; stock: number; imageUrl: string; description: string;
   status: string; featured: boolean;
   partNumber: string; altPartNumbers: string; condition: string; leadTimeDays: number;
   warrantyMonths: number; datasheetUrl: string; gtin: string; weightGrams: number | null; countryOfOrigin: string;
@@ -77,7 +78,18 @@ export default function ProductForm({
             {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </div>
-        <div><label className="label">Price (CAD)</label><input className="input" required type="number" step="0.01" min="0" value={priceDollars} onChange={(e) => setPriceDollars(e.target.value)} /></div>
+        <div>
+          <label className="label" htmlFor="price">Price</label>
+          <div className="flex gap-2">
+            <input id="price" className="input" required type="number" step="0.01" min="0" value={priceDollars} onChange={(e) => setPriceDollars(e.target.value)} />
+            {/* Empty means the company's default currency. */}
+            <select aria-label="Currency" className="input w-32" value={form.currency ?? ""} onChange={(e) => set("currency", e.target.value || undefined)}>
+              {mode === "create" && <option value="">Company default</option>}
+              {CURRENCIES.map((c) => <option key={c} value={c}>{CURRENCY_LABEL[c]}</option>)}
+            </select>
+          </div>
+          <p className="mt-1 text-xs text-slate-500">Buyers outside this currency see a converted price. Orders are invoiced in CAD for now.</p>
+        </div>
         <div><label className="label">Stock</label><input className="input" required type="number" min="0" value={form.stock} onChange={(e) => set("stock", Number(e.target.value) || 0)} /></div>
       </div>
 

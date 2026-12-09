@@ -1,3 +1,4 @@
+import { asCurrency } from "@/lib/currency";
 import { prisma } from "@/lib/prisma";
 import { inOrder, searchProductIds } from "@/lib/search";
 import { CardPartLine, cardAvailability } from "@/components/PartMeta";
@@ -94,7 +95,7 @@ function ProductCard({ p, currency }: { p: any; currency: Currency }) {
         <h3 className="line-clamp-2 font-bold leading-tight">{p.name}</h3>
         <CardPartLine p={p} />
         <div className="mt-auto flex items-end justify-between pt-2">
-          <span className="text-lg font-black text-slate-900">{formatCents(p.priceCents, currency)}</span>
+          <span className="text-lg font-black text-slate-900">{formatCents(p.priceCents, currency, asCurrency(p.currency))}</span>
           <span className="text-xs text-slate-500">{cardAvailability(p)}</span>
         </div>
       </div>

@@ -2,12 +2,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { formatCents } from "@/lib/money";
+import { formatAmount } from "@/lib/money";
 import { mutate, errorMessage } from "@/lib/api";
 
-type Item = { id: string; productId: string; slug: string; name: string; imageUrl: string; priceCents: number; quantity: number; stock: number };
+type Item = { id: string; productId: string; slug: string; name: string; imageUrl: string; priceCents: number; quantity: number; stock: number; converted?: boolean };
 
-export default function CartItems({ initial }: { initial: Item[] }) {
+export default function CartItems({ initial, currency = "CAD" }: { initial: Item[]; currency?: string }) {
+  const formatCents = (c: number) => formatAmount(c, currency as Parameters<typeof formatAmount>[1]);
   const router = useRouter();
   const [items, setItems] = useState(initial);
   const [busy, setBusy] = useState<string | null>(null);
@@ -52,7 +53,7 @@ export default function CartItems({ initial }: { initial: Item[] }) {
           </Link>
           <div className="flex flex-1 flex-col">
             <Link href={`/shop/p/${i.slug}`} className="font-bold hover:text-brand line-clamp-2">{i.name}</Link>
-            <div className="text-sm text-slate-600">{formatCents(i.priceCents)} each</div>
+            <div className="text-sm text-slate-600">{formatCents(i.priceCents)} each{i.converted && " · includes currency conversion"}</div>
             <div className="mt-auto flex items-center justify-between">
               <div className="flex items-center rounded-xl border border-slate-200 bg-slate-100 text-sm">
                 <button disabled={!!busy} onClick={() => update(i.id, Math.max(1, i.quantity - 1))} className="px-3 py-1 hover:text-brand">−</button>

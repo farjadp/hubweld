@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { payoutAmounts } from "@/lib/commission";
+import { asCurrency, BASE_CURRENCY, MICROS, toMicros, type Currency, type RateTable } from "@/lib/currency";
 
 type Tx = Prisma.TransactionClient;
 
@@ -53,28 +54,52 @@ export function payoutStatusFor(input: {
   return input.now.getTime() - lastShipped >= PAYOUT_HOLD_DAYS * DAY_MS ? "DUE" : "ON_HOLD";
 }
 
+/** Freight a supplier priced, in the currency it priced it in. A bare number is in the order currency. */
+export type Freight = number | { cents: number; currency: string };
+
+/** Convert between two currencies given each one's units per CAD in millionths. */
+function byMicros(cents: number, fromMicros: number, toMicrosValue: number): number {
+  if (fromMicros === toMicrosValue) return cents;
+  return Math.round((cents * toMicrosValue) / fromMicros);
+}
+
 /**
  * Create one ON_HOLD payout per supplier organization on a new order: the
  * company is paid, whoever on its team listed the goods. `freightByOrg` is
  * freight a supplier priced itself (a quote); shop shipping is HubWeld's.
+ *
+ * The payout is in the organization's payout currency, with its rate frozen
+ * on the row (multi-currency.md §2.4): later rate changes never move it.
+ * `rates` must hold a fresh rate for every payout currency that is not CAD.
  */
 export async function createPayouts(
   tx: Tx,
   orderId: string,
-  freightByOrg: Record<string, number> = {}
+  freightByOrg: Record<string, Freight> = {},
+  rates: Partial<RateTable> = { CAD: 1 }
 ): Promise<void> {
+  const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { currency: true, fxRateMicros: true } });
   const items = await tx.orderItem.findMany({ where: { orderId }, select: { supplierId: true, supplierOrgId: true } });
   // supplierId on the payout is the contact for it: the organization's sales
   // contact when it has one on this order, else the first lister.
   const orgIds = [...new Set(items.map((i) => i.supplierOrgId))];
-  const orgs = await tx.organization.findMany({ where: { id: { in: orgIds } }, select: { id: true, salesContactUserId: true } });
+  const orgs = await tx.organization.findMany({ where: { id: { in: orgIds } }, select: { id: true, salesContactUserId: true, payoutCurrency: true } });
   for (const supplierOrgId of orgIds) {
     const listers = items.filter((i) => i.supplierOrgId === supplierOrgId).map((i) => i.supplierId);
-    const contact = orgs.find((o) => o.id === supplierOrgId)?.salesContactUserId;
-    const supplierId = contact && listers.includes(contact) ? contact : listers[0];
-    const freightCents = freightByOrg[supplierOrgId] ?? 0;
+    const org = orgs.find((o) => o.id === supplierOrgId);
+    const supplierId = org?.salesContactUserId && listers.includes(org.salesContactUserId) ? org.salesContactUserId : listers[0];
+    const currency: Currency = asCurrency(org?.payoutCurrency);
+    const rate = currency === BASE_CURRENCY ? 1 : rates[currency];
+    if (!rate) throw new Error(`No rate for payout currency ${currency}`);
+    const fxRateMicros = toMicros(rate);
+    const f = freightByOrg[supplierOrgId] ?? 0;
+    const freightCents =
+      typeof f === "number"
+        ? byMicros(f, order.fxRateMicros, fxRateMicros)
+        : byMicros(f.cents, toMicros(asCurrency(f.currency) === BASE_CURRENCY ? 1 : rates[asCurrency(f.currency)] ?? NaN), fxRateMicros);
+    if (!Number.isFinite(freightCents)) throw new Error("No rate for the freight currency");
     await tx.supplierPayout.create({
-      data: { orderId, supplierId, supplierOrgId, freightCents, goodsCents: 0, grossCents: freightCents, netCents: freightCents },
+      data: { orderId, supplierId, supplierOrgId, currency, fxRateMicros, freightCents, goodsCents: 0, grossCents: freightCents, netCents: freightCents },
     });
   }
   await syncPayouts(tx, orderId);
@@ -90,7 +115,9 @@ export async function syncPayouts(tx: Tx, orderId: string, now: Date = new Date(
     select: {
       status: true,
       commissionBps: true,
-      items: { select: { supplierOrgId: true, status: true, fulfilledAt: true, priceCents: true, quantity: true } },
+      currency: true,
+      fxRateMicros: true,
+      items: { select: { supplierOrgId: true, status: true, fulfilledAt: true, priceCents: true, quantity: true, listCurrency: true, listPriceCents: true, listFxRateMicros: true } },
       invoices: { where: { status: "PAID" }, select: { id: true } },
       payouts: true,
     },
@@ -98,18 +125,35 @@ export async function syncPayouts(tx: Tx, orderId: string, now: Date = new Date(
   if (!order || order.payouts.length === 0) return;
 
   const invoicePaid = order.invoices.length > 0;
+  // Commission is summed in the order currency and in CAD, from each payout's
+  // own currency at its frozen rate.
   let commissionTotal = 0;
+  let commissionCad = 0;
+  const addCommission = (cents: number, payoutMicros: number) => {
+    commissionTotal += byMicros(cents, payoutMicros, order.fxRateMicros);
+    commissionCad += byMicros(cents, payoutMicros, MICROS);
+  };
 
   for (const p of order.payouts) {
     if (p.status === "PAID") {
-      commissionTotal += p.commissionCents;
+      addCommission(p.commissionCents, p.fxRateMicros);
       continue;
     }
     const lines = order.items.filter((i) => i.supplierOrgId === p.supplierOrgId);
-    const goods = lines.filter((l) => l.status !== "CANCELLED").reduce((a, l) => a + l.priceCents * l.quantity, 0);
+    // The supplier is paid on its own list prices (multi-currency.md §2.4).
+    // A line listed in the order currency carries no spread, so its order
+    // price is its list price; that also covers rows from before list prices.
+    const goods = lines
+      .filter((l) => l.status !== "CANCELLED")
+      .reduce((a, l) => {
+        const sameAsOrder = l.listCurrency === order.currency;
+        const unit = sameAsOrder ? l.priceCents : l.listPriceCents;
+        const micros = sameAsOrder ? order.fxRateMicros : l.listFxRateMicros;
+        return a + byMicros(unit * l.quantity, micros, p.fxRateMicros);
+      }, 0);
     const amounts = payoutAmounts(goods, p.freightCents, order.commissionBps);
     const status = payoutStatusFor({ current: p.status, orderStatus: order.status, invoicePaid, lines, now });
-    if (status !== "CANCELLED") commissionTotal += amounts.commissionCents;
+    if (status !== "CANCELLED") addCommission(amounts.commissionCents, p.fxRateMicros);
 
     const changed =
       status !== p.status ||
@@ -131,5 +175,5 @@ export async function syncPayouts(tx: Tx, orderId: string, now: Date = new Date(
     });
   }
 
-  await tx.order.update({ where: { id: orderId }, data: { commissionCents: commissionTotal } });
+  await tx.order.update({ where: { id: orderId }, data: { commissionCents: commissionTotal, commissionCadCents: commissionCad } });
 }

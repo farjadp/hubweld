@@ -5,7 +5,8 @@ import { actingOrg, sellProblem, buyerRecipients } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import { isBlockedBetween } from "@/lib/blocks";
 import { notifyUsers } from "@/lib/push";
-import { formatCents } from "@/lib/money";
+import { formatAmount } from "@/lib/money";
+import { asCurrency } from "@/lib/currency";
 import { consume, LIMITS, tooManyMessage } from "@/lib/rate-limit";
 import { canQuote, quoteInput, quoteProblem, quoteSubtotal, supplierMayQuote } from "@/lib/requests";
 
@@ -50,6 +51,8 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
   if (!limited.ok) return NextResponse.json({ error: tooManyMessage(limited.retryAfterSec) }, { status: 429 });
 
   const subtotalCents = quoteSubtotal(q.lines);
+  // The supplier prices in its own currency; the buyer sees "≈" conversions.
+  const currency = q.currency ?? asCurrency((await prisma.organization.findUnique({ where: { id: org.orgId }, select: { defaultCurrency: true } }))?.defaultCurrency);
   const lines = q.lines.map((l) => ({
     requestItemId: l.requestItemId,
     quantity: l.quantity,
@@ -71,6 +74,7 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
       const existing = await tx.quote.findUnique({ where: { requestId_supplierOrgId: { requestId: r.id, supplierOrgId: org.orgId } } });
       if (existing && existing.status !== "SUBMITTED" && existing.status !== "WITHDRAWN") return null;
       const data = {
+        currency,
         shippingCents: q.shippingCents,
         leadTimeDays: q.leadTimeDays,
         validUntil: q.validUntil,
@@ -100,7 +104,7 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
 
   notifyUsers(await buyerRecipients(r.buyerOrgId, r.buyerId), {
     title: result.revised ? `Quote revised: ${r.title}` : `New quote: ${r.title}`,
-    body: `${formatCents(subtotalCents + q.shippingCents)} incl. freight · ${q.leadTimeDays} day lead time`,
+    body: `${formatAmount(subtotalCents + q.shippingCents, currency)} incl. freight · ${q.leadTimeDays} day lead time`,
     data: { type: "request", requestId: r.id },
   });
   return NextResponse.json({ id: result.id, subtotalCents });

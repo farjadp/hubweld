@@ -45,7 +45,9 @@ export type ProductSummary = {
   slug: string;
   name: string;
   brand: string;
+  /** In `currency`, the listing currency. */
   priceCents: number;
+  currency: "CAD" | "USD" | "EUR" | "AED" | "TRY";
   stock: number;
   imageUrl: string;
   featured: boolean;
