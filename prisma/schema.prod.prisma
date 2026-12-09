@@ -177,7 +177,25 @@ model Product {
   updatedAt   DateTime @updatedAt
   cartItems   CartItem[]
 
+  /// Manufacturer part number as the supplier wrote it (catalogue-parts §2).
+  partNumber      String   @default("")
+  /// normalisePart(partNumber): upper-case letters and digits only. Server-computed.
+  partKey         String   @default("")
+  /// Alternative part numbers for display, "; "-separated.
+  altPartNumbers  String   @default("")
+  /// Their keys wrapped in commas (",K1,K2,") for exact and prefix matching.
+  altPartKeys     String   @default("")
+  condition       String   @default("NEW") // NEW | NEW_SURPLUS | NEW_OPEN_BOX | REFURBISHED | USED_TESTED | USED | FOR_PARTS
+  leadTimeDays    Int      @default(0) // 0 = ships from stock
+  warrantyMonths  Int      @default(0)
+  datasheetUrl    String   @default("")
+  gtin            String   @default("")
+  weightGrams     Int?
+  countryOfOrigin String   @default("") // ISO-3166 alpha-2
+
   @@index([organizationId])
+  @@index([partKey])
+  @@index([organizationId, sku])
 }
 
 model Cart {
