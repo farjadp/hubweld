@@ -1,6 +1,6 @@
 # Spec: Surplus Auction (sealed-bid stock lots)
 
-Status: draft for review · 2026-11-14
+Status: draft for review · 2026-11-14 · see also sourcing-v2.md and multi-currency.md (lots need a currency)
 Depends on: [request-board.md §6](request-board.md#6-award-becomes-an-order-shared-with-the-auction-spec) (`Order.source`, nullable `OrderItem.productId`) and [commission.md](commission.md) (buyer's premium, optional seller commission, payouts)
 
 ## 1. Why
