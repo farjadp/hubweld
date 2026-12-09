@@ -37,7 +37,8 @@ export default async function AdminPayoutsPage({ searchParams }: { searchParams:
     prisma.supplierPayout.findMany({
       where: { status },
       include: {
-        supplier: { select: { name: true, email: true, supplierProfile: { select: { businessName: true } } } },
+        supplier: { select: { name: true, email: true } },
+        supplierOrg: { select: { name: true, legalName: true, payoutCurrency: true } },
         order: { select: { id: true, source: true, commissionBps: true, createdAt: true } },
         recordedBy: { select: { name: true } },
       },
@@ -90,7 +91,7 @@ export default async function AdminPayoutsPage({ searchParams }: { searchParams:
       ) : (
         <ul className="grid gap-2">
           {payouts.map((p) => {
-            const supplierName = p.supplier.supplierProfile?.businessName || p.supplier.name;
+            const supplierName = p.supplierOrg.name;
             return (
               <li key={p.id} className="rounded-xl border border-slate-200 bg-white px-5 py-4">
                 <div className="flex flex-wrap items-center justify-between gap-4">
@@ -107,7 +108,9 @@ export default async function AdminPayoutsPage({ searchParams }: { searchParams:
                         Order #{p.order.id.slice(-8).toUpperCase()}
                       </Link>
                       {" · "}
-                      {p.supplier.email}
+                      {p.supplierOrg.legalName && p.supplierOrg.legalName !== p.supplierOrg.name && <>{p.supplierOrg.legalName} · </>}
+                      contact {p.supplier.name} ({p.supplier.email})
+                      {p.supplierOrg.payoutCurrency !== "CAD" && <> · pays out in {p.supplierOrg.payoutCurrency}</>}
                       {p.status === "DUE" && p.dueAt && <> · due since {p.dueAt.toLocaleDateString("en-CA")}</>}
                       {p.status === "PAID" && p.paidAt && (
                         <>

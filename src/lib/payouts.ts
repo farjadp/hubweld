@@ -54,21 +54,25 @@ export function payoutStatusFor(input: {
 }
 
 /**
- * Create one ON_HOLD payout per supplier on a new order. `freightBySupplier`
- * is freight a supplier priced itself (a quote); shop shipping is HubWeld's.
+ * Create one ON_HOLD payout per supplier organization on a new order: the
+ * company is paid, whoever on its team listed the goods. `freightByOrg` is
+ * freight a supplier priced itself (a quote); shop shipping is HubWeld's.
  */
 export async function createPayouts(
   tx: Tx,
   orderId: string,
-  freightBySupplier: Record<string, number> = {}
+  freightByOrg: Record<string, number> = {}
 ): Promise<void> {
-  // One row per supplier user, carrying its organization (FINANCE members of
-  // the organization see it). Grouping moves to the organization in migration B
-  // (docs/specs/organizations.md §3).
   const items = await tx.orderItem.findMany({ where: { orderId }, select: { supplierId: true, supplierOrgId: true } });
-  const orgOf = new Map(items.map((i) => [i.supplierId, i.supplierOrgId]));
-  for (const [supplierId, supplierOrgId] of orgOf) {
-    const freightCents = freightBySupplier[supplierId] ?? 0;
+  // supplierId on the payout is the contact for it: the organization's sales
+  // contact when it has one on this order, else the first lister.
+  const orgIds = [...new Set(items.map((i) => i.supplierOrgId))];
+  const orgs = await tx.organization.findMany({ where: { id: { in: orgIds } }, select: { id: true, salesContactUserId: true } });
+  for (const supplierOrgId of orgIds) {
+    const listers = items.filter((i) => i.supplierOrgId === supplierOrgId).map((i) => i.supplierId);
+    const contact = orgs.find((o) => o.id === supplierOrgId)?.salesContactUserId;
+    const supplierId = contact && listers.includes(contact) ? contact : listers[0];
+    const freightCents = freightByOrg[supplierOrgId] ?? 0;
     await tx.supplierPayout.create({
       data: { orderId, supplierId, supplierOrgId, freightCents, goodsCents: 0, grossCents: freightCents, netCents: freightCents },
     });
@@ -86,7 +90,7 @@ export async function syncPayouts(tx: Tx, orderId: string, now: Date = new Date(
     select: {
       status: true,
       commissionBps: true,
-      items: { select: { supplierId: true, status: true, fulfilledAt: true, priceCents: true, quantity: true } },
+      items: { select: { supplierOrgId: true, status: true, fulfilledAt: true, priceCents: true, quantity: true } },
       invoices: { where: { status: "PAID" }, select: { id: true } },
       payouts: true,
     },
@@ -101,7 +105,7 @@ export async function syncPayouts(tx: Tx, orderId: string, now: Date = new Date(
       commissionTotal += p.commissionCents;
       continue;
     }
-    const lines = order.items.filter((i) => i.supplierId === p.supplierId);
+    const lines = order.items.filter((i) => i.supplierOrgId === p.supplierOrgId);
     const goods = lines.filter((l) => l.status !== "CANCELLED").reduce((a, l) => a + l.priceCents * l.quantity, 0);
     const amounts = payoutAmounts(goods, p.freightCents, order.commissionBps);
     const status = payoutStatusFor({ current: p.status, orderStatus: order.status, invoicePaid, lines, now });

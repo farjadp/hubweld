@@ -27,7 +27,7 @@ export default async function AdminOrderPage({ params }: { params: { id: string 
         orderBy: { issuedAt: "desc" },
         include: { payments: { orderBy: { paidAt: "asc" }, include: { recordedBy: { select: { name: true } } } } },
       },
-      payouts: { include: { supplier: { select: { name: true, supplierProfile: { select: { businessName: true } } } } } },
+      payouts: { include: { supplierOrg: { select: { name: true } } } },
     },
   });
   if (!order) notFound();
@@ -129,7 +129,7 @@ export default async function AdminOrderPage({ params }: { params: { id: string 
                   <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm">
                     <div>
                       <div className="flex items-center gap-2 font-semibold text-slate-900">
-                        {p.supplier.supplierProfile?.businessName || p.supplier.name} <PayoutBadge status={p.status} />
+                        {p.supplierOrg.name} <PayoutBadge status={p.status} />
                       </div>
                       <div className="text-xs text-slate-500">
                         gross {formatCents(p.grossCents)}
