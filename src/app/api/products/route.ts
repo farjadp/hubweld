@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/current-user";
-import { actingOrg, sellProblem } from "@/lib/org";
+import { actingOrg, sellProblem, AWAITING_SELLER_APPROVAL } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import { contains } from "@/lib/search";
 import { hiddenUserIds } from "@/lib/blocks";
@@ -81,6 +81,11 @@ export async function POST(req: Request) {
   if (dup) return NextResponse.json({ error: "Slug already in use" }, { status: 409 });
   const cat = await prisma.productCategory.findUnique({ where: { id: parsed.data.categoryId } });
   if (!cat) return NextResponse.json({ error: "Invalid category" }, { status: 400 });
-  const product = await prisma.product.create({ data: { ...parsed.data, supplierId: me.id, organizationId: org.orgId } });
-  return NextResponse.json({ id: product.id });
+  // An unapproved supplier builds its catalogue as drafts; publishing waits
+  // for approval (docs/specs/organizations.md §4).
+  const held = me.role !== "ADMIN" && !org.supplierApproved && parsed.data.status === "ACTIVE";
+  const product = await prisma.product.create({
+    data: { ...parsed.data, status: held ? "DRAFT" : parsed.data.status, supplierId: me.id, organizationId: org.orgId },
+  });
+  return NextResponse.json({ id: product.id, status: product.status, ...(held ? { notice: AWAITING_SELLER_APPROVAL } : {}) });
 }

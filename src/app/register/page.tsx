@@ -12,7 +12,7 @@ function RegisterInner() {
   const router = useRouter();
   const params = useSearchParams();
   const initialRole = (() => { const r = params.get("role"); return r === "WELDER" || r === "SUPPLIER" ? r : "CUSTOMER"; })();
-  const [form, setForm] = useState({ name: "", email: "", password: "", city: "", role: initialRole, businessName: "", acceptTerms: false });
+  const [form, setForm] = useState({ name: "", email: "", password: "", city: "", role: initialRole, businessName: "", country: "CA", taxNumber: "", acceptTerms: false });
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -52,6 +52,25 @@ function RegisterInner() {
         <div><label className="label">Email</label><input className="input" type="email" value={form.email} onChange={(e) => set("email", e.target.value)} required /></div>
         <div><label className="label">Password</label><input className="input" type="password" minLength={6} value={form.password} onChange={(e) => set("password", e.target.value)} required /></div>
         <div><label className="label">City</label><input className="input" value={form.city} onChange={(e) => set("city", e.target.value)} placeholder="e.g. Toronto" /></div>
+        {form.role !== "WELDER" && (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="reg-country">Country</label>
+              <select id="reg-country" className="input" value={form.country} onChange={(e) => set("country", e.target.value)}>
+                <option value="CA">Canada</option>
+                <option value="US">United States</option>
+                <option value="AE">United Arab Emirates</option>
+                <option value="TR">Türkiye</option>
+                <option value="DE">Germany</option>
+                <option value="">Other</option>
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="reg-tax">Tax number <span className="font-normal text-slate-500">(optional)</span></label>
+              <input id="reg-tax" className="input" value={form.taxNumber} onChange={(e) => set("taxNumber", e.target.value)} placeholder="GST/HST, VAT, TRN" />
+            </div>
+          </div>
+        )}
         <label className="flex items-start gap-2 text-sm text-slate-700">
           <input type="checkbox" className="mt-1" checked={form.acceptTerms} onChange={(e) => set("acceptTerms", e.target.checked)} required />
           <span>

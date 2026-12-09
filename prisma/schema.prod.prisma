@@ -602,6 +602,8 @@ model Organization {
   /// Approval to buy (enforced from phase 2). Existing accounts are grandfathered.
   buyerApprovedAt    DateTime?
   approvalNote       String    @default("")
+  /// Set when an admin refused the application; cleared by a later approval.
+  refusedAt          DateTime?
   /// Who gets incoming requests, quotes and orders by default.
   salesContactUserId String?
   defaultCurrency    String    @default("CAD")

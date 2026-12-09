@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/current-user";
-import { actingOrg, ownedBy, sellProblem } from "@/lib/org";
+import { actingOrg, ownedBy, sellProblem, AWAITING_SELLER_APPROVAL } from "@/lib/org";
 import type { CurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
 import { toProductSummary } from "@/lib/api-dto";
@@ -34,7 +34,7 @@ async function ownerCheck(id: string, me: CurrentUser) {
   if (!ownedBy(org, p.organizationId)) return { error: "Not found", status: 404 as const };
   const denied = sellProblem(org);
   if (denied) return { response: denied };
-  return { product: p };
+  return { product: p, org };
 }
 
 export const dynamic = "force-dynamic";
@@ -85,10 +85,14 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   const check = await ownerCheck(params.id, me);
-  if ("response" in check) return check.response;
+  if ("response" in check && check.response) return check.response;
   if ("error" in check) return NextResponse.json({ error: check.error }, { status: check.status });
   const parsed = patchSchema.safeParse(await req.json());
   if (!parsed.success) return NextResponse.json({ error: "Invalid input" }, { status: 400 });
+  // Publishing waits for approval; products already live stay live (grandfathered).
+  if (parsed.data.status === "ACTIVE" && check.product.status !== "ACTIVE" && "org" in check && check.org && !check.org.supplierApproved) {
+    return NextResponse.json({ error: AWAITING_SELLER_APPROVAL }, { status: 403 });
+  }
   if (parsed.data.slug && parsed.data.slug !== check.product.slug) {
     const dup = await prisma.product.findUnique({ where: { slug: parsed.data.slug } });
     if (dup) return NextResponse.json({ error: "Slug already in use" }, { status: 409 });
@@ -101,7 +105,7 @@ export async function DELETE(_req: Request, { params }: { params: { id: string }
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   const check = await ownerCheck(params.id, me);
-  if ("response" in check) return check.response;
+  if ("response" in check && check.response) return check.response;
   if ("error" in check) return NextResponse.json({ error: check.error }, { status: check.status });
   await prisma.product.delete({ where: { id: params.id } });
   return NextResponse.json({ ok: true });
