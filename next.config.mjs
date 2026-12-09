@@ -33,7 +33,9 @@ const csp = [
   "base-uri 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",
-  ...(isDev ? [] : ["upgrade-insecure-requests"]),
+  // No upgrade-insecure-requests: it rewrites same-origin fetches to https, which
+  // breaks client navigation on any plain-http host (e.g. local `next start`).
+  // HSTS below covers the real https domain; every asset is same-origin or https.
 ].join("; ");
 
 const securityHeaders = [
