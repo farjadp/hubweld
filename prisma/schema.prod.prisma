@@ -21,6 +21,8 @@ model User {
   /// After this moment the account can't sign in and its sessions stop working
   /// (time-boxed accounts, e.g. for app store review). Null = no expiry.
   accessExpiresAt DateTime?
+  /// The organization the user acts for on the web (mobile sends X-Org).
+  activeOrgId   String?
   createdAt     DateTime @default(now())
 
   welderProfile   WelderProfile?
@@ -45,6 +47,7 @@ model User {
   payoutsRecorded SupplierPayout[] @relation("PayoutRecorder")
   requests      Request[] @relation("BuyerRequests")
   quotes        Quote[]   @relation("SupplierQuotes")
+  memberships   Membership[]
 }
 
 model WelderProfile {
@@ -134,6 +137,8 @@ model SupplierProfile {
   website     String   @default("")
   logoUrl     String   @default("")
   approved    Boolean  @default(false)
+  organizationId String? @unique
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
   createdAt   DateTime @default(now())
 }
 
@@ -152,6 +157,9 @@ model Product {
   id          String   @id @default(cuid())
   supplierId  String
   supplier    User     @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  // Owner. supplierId stays: who listed it.
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   categoryId  String
   category    ProductCategory @relation(fields: [categoryId], references: [id])
   slug        String   @unique
@@ -168,6 +176,8 @@ model Product {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   cartItems   CartItem[]
+
+  @@index([organizationId])
 }
 
 model Cart {
@@ -193,6 +203,8 @@ model Order {
   id            String   @id @default(cuid())
   buyerId       String
   buyer         User     @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  buyerOrgId    String?
+  buyerOrg      Organization? @relation("BuyerOrgOrders", fields: [buyerOrgId], references: [id], onDelete: Restrict)
   status        String   @default("PENDING") // PENDING | PAID | SHIPPED | COMPLETED | CANCELLED
   // How the buyer asked to settle: "contact" (we call them) or "net30"
   // (invoice on 30-day terms). The checkout form has always collected this and
@@ -229,6 +241,7 @@ model Order {
   payouts       SupplierPayout[]
 
   @@index([source, sourceId])
+  @@index([buyerOrgId])
 }
 
 // ============ Invoicing ============
@@ -288,12 +301,16 @@ model OrderItem {
   productId    String?
   supplierId   String
   supplier     User     @relation("SupplierItems", fields: [supplierId], references: [id])
+  supplierOrgId String?
+  supplierOrg   Organization? @relation("SupplierOrgItems", fields: [supplierOrgId], references: [id], onDelete: Restrict)
   nameSnapshot String
   priceCents   Int
   quantity     Int
   status       String   @default("PENDING") // PENDING | FULFILLED | CANCELLED
   // When the supplier marked it shipped; starts the payout clock.
   fulfilledAt  DateTime?
+
+  @@index([supplierOrgId])
 }
 
 // What HubWeld owes one supplier for one order, and when it was paid.
@@ -305,6 +322,8 @@ model SupplierPayout {
   order           Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
   supplierId      String
   supplier        User      @relation("SupplierPayouts", fields: [supplierId], references: [id], onDelete: Restrict)
+  supplierOrgId   String?
+  supplierOrg     Organization? @relation("SupplierOrgPayouts", fields: [supplierOrgId], references: [id], onDelete: Restrict)
   goodsCents      Int       // the supplier's live (not cancelled) lines
   freightCents    Int       @default(0) // freight the supplier priced and ships
   grossCents      Int       // goods + freight
@@ -324,6 +343,7 @@ model SupplierPayout {
   @@unique([orderId, supplierId])
   @@index([status, dueAt])
   @@index([supplierId])
+  @@index([supplierOrgId])
 }
 
 // Fixed-window counters for rate limiting (login, sign-up, quotes, bids).
@@ -481,6 +501,8 @@ model Request {
   id                 String    @id @default(cuid())
   buyerId            String
   buyer              User      @relation("BuyerRequests", fields: [buyerId], references: [id], onDelete: Cascade)
+  buyerOrgId         String?
+  buyerOrg           Organization? @relation("BuyerOrgRequests", fields: [buyerOrgId], references: [id], onDelete: Restrict)
   title              String
   description        String    @default("")
   neededBy           DateTime? // a wish, not a promise
@@ -504,6 +526,7 @@ model Request {
 
   @@index([status, closesAt])
   @@index([buyerId])
+  @@index([buyerOrgId])
 }
 
 model RequestItem {
@@ -525,6 +548,9 @@ model Quote {
   request       Request     @relation(fields: [requestId], references: [id], onDelete: Cascade)
   supplierId    String
   supplier      User        @relation("SupplierQuotes", fields: [supplierId], references: [id], onDelete: Cascade)
+  // One quote per supplier organization; supplierId is who last submitted it.
+  supplierOrgId String?
+  supplierOrg   Organization? @relation("SupplierOrgQuotes", fields: [supplierOrgId], references: [id], onDelete: Restrict)
   shippingCents Int         @default(0) // the supplier's freight price, CAD
   leadTimeDays  Int
   validUntil    DateTime
@@ -536,6 +562,7 @@ model Quote {
   lines         QuoteLine[]
 
   @@unique([requestId, supplierId])
+  @@unique([requestId, supplierOrgId])
   @@index([supplierId])
 }
 
@@ -554,4 +581,75 @@ model QuoteLine {
   productId      String?     // when quoting something already in the supplier's catalogue
 
   @@unique([quoteId, requestItemId])
+}
+
+// ============ Organizations ============
+// A company (or one person) that buys and sells. Users act on behalf of an
+// organization; B2B records carry the organization that owns them next to the
+// user who acted. The welder jobs marketplace stays user-owned.
+// See docs/specs/organizations.md.
+
+model Organization {
+  id                 String    @id @default(cuid())
+  name               String
+  slug               String    @unique
+  kind               String    @default("PERSONAL") // PERSONAL | COMPANY
+  /// The user a PERSONAL organization was made for. Unique, so a race cannot
+  /// create two personal organizations for one user.
+  personalUserId     String?   @unique
+  isSupplier         Boolean   @default(false)
+  supplierApprovedAt DateTime?
+  /// Approval to buy (enforced from phase 2). Existing accounts are grandfathered.
+  buyerApprovedAt    DateTime?
+  approvalNote       String    @default("")
+  /// Who gets incoming requests, quotes and orders by default.
+  salesContactUserId String?
+  defaultCurrency    String    @default("CAD")
+  payoutCurrency     String    @default("CAD")
+  legalName          String    @default("")
+  taxNumber          String    @default("")
+  country            String    @default("")
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  memberships        Membership[]
+  invitations        Invitation[]
+  products           Product[]
+  supplierProfile    SupplierProfile?
+  buyerOrders        Order[]          @relation("BuyerOrgOrders")
+  supplierItems      OrderItem[]      @relation("SupplierOrgItems")
+  payouts            SupplierPayout[] @relation("SupplierOrgPayouts")
+  requests           Request[]        @relation("BuyerOrgRequests")
+  quotes             Quote[]          @relation("SupplierOrgQuotes")
+}
+
+model Membership {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role           String       @default("MEMBER") // OWNER | ADMIN | MEMBER
+  scopes         String       @default("BUY,SELL") // CSV of BUY | SELL | FINANCE; OWNER and ADMIN hold all
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+}
+
+model Invitation {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  email          String
+  role           String       @default("MEMBER")
+  scopes         String       @default("BUY,SELL")
+  /// SHA-256 of the emailed token; the token itself is never stored.
+  tokenHash      String       @unique
+  invitedById    String
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  revokedAt      DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId])
 }
