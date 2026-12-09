@@ -7,6 +7,8 @@ import { defaultShipFor } from "@/lib/org-addresses";
 import { actingOrg } from "@/lib/org";
 import { completedOrderCounts, requestForViewer, requestInclude, viewerFor } from "@/lib/requests";
 import CompareMatrix from "./CompareMatrix";
+import { getT } from "@/lib/i18n/server";
+import { compareQuotes } from "@/lib/i18n/messages/requests-quotes";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +35,7 @@ export default async function ComparePage({ params }: { params: { id: string } }
     region: view.shipRegion,
     country: view.shipCountry,
   });
+  const t = getT(compareQuotes);
   const awardable = ["OPEN", "CLOSED", "PARTIALLY_AWARDED"].includes(view.status);
   const mayBuy = view.viewer.isAdmin || org.buyerApproved;
 
@@ -40,9 +43,9 @@ export default async function ComparePage({ params }: { params: { id: string } }
     <div className="space-y-6 py-6">
       <header>
         <Link href={`/requests/${view.id}`} className="text-sm text-slate-500 hover:text-slate-900">← {view.number}</Link>
-        <h1 className="text-3xl font-black tracking-tight">Compare quotes</h1>
+        <h1 className="text-3xl font-black tracking-tight">{t("title")}</h1>
         <p className="mt-1 text-sm text-slate-600">
-          {view.title} · Pick one quote per line. Freight is charged once per supplier you award. Lines you leave out stay open.
+          {t("intro", { title: view.title })}
         </p>
       </header>
       <CompareMatrix
@@ -50,7 +53,7 @@ export default async function ComparePage({ params }: { params: { id: string } }
         items={view.items}
         quotes={view.quotes.filter((q) => q.status === "SUBMITTED" || q.status === "ACCEPTED")}
         awardable={awardable && mayBuy}
-        blockedReason={!mayBuy ? "Your company is awaiting approval to buy." : !awardable ? "This request can no longer be awarded." : ""}
+        blockedReason={!mayBuy ? t("awaitingBuy") : !awardable ? t("notAwardable") : ""}
         shipDefaults={shipDefaults}
       />
     </div>

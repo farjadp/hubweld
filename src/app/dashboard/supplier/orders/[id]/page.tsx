@@ -6,6 +6,12 @@ import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { formatCents } from "@/lib/money";
 import FulfillButton from "./FulfillButton";
+import { getLocale, getT } from "@/lib/i18n/server";
+import { formatDate } from "@/lib/i18n/translate";
+import { supplier } from "@/lib/i18n/messages/supplier";
+
+type SupKey = keyof typeof supplier.en;
+const itemStatus = (t: (k: SupKey) => string, s: string) => (`itemStatus_${s}` in supplier.en ? t(`itemStatus_${s}` as SupKey) : s);
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +20,8 @@ export default async function SupplierOrderDetailPage({ params }: { params: { id
   if (!session) redirect("/login");
   const me = session.user as any;
   const org = await actingOrg(me);
+  const locale = getLocale();
+  const t = getT(supplier, locale);
   if (!canSell(org) && me.role !== "ADMIN") redirect("/dashboard");
 
   const order = await prisma.order.findUnique({
@@ -26,9 +34,9 @@ export default async function SupplierOrderDetailPage({ params }: { params: { id
 
   return (
     <div>
-      <Link href="/dashboard/supplier/orders" className="text-sm text-slate-500 hover:text-slate-900">← All orders</Link>
-      <h1 className="mt-2 text-3xl font-black tracking-tight">Order #{order.id.slice(-8).toUpperCase()}</h1>
-      <p className="text-sm text-slate-600">Placed {new Date(order.createdAt).toLocaleString()} · Buyer: {order.buyer.name}</p>
+      <Link href="/dashboard/supplier/orders" className="text-sm text-slate-500 hover:text-slate-900">{t("allOrders")}</Link>
+      <h1 className="mt-2 text-3xl font-black tracking-tight">{t("orderRef", { id: order.id.slice(-8).toUpperCase() })}</h1>
+      <p className="text-sm text-slate-600">{t("placed", { date: formatDate(order.createdAt, locale, { dateStyle: "medium", timeStyle: "short" }), name: order.buyer.name })}</p>
 
       <div className="mt-6 grid gap-6 md:grid-cols-[1fr_320px]">
         <ul className="grid gap-3">
@@ -36,8 +44,8 @@ export default async function SupplierOrderDetailPage({ params }: { params: { id
             <li key={it.id} className="card flex items-center justify-between gap-4">
               <div>
                 <div className="font-bold">{it.nameSnapshot}</div>
-                <div className="text-xs text-slate-600">Qty {it.quantity} · {formatCents(it.priceCents)} each</div>
-                <div className="text-xs text-slate-500">Status: {it.status}</div>
+                <div className="text-xs text-slate-600">{t("qtyEach", { n: it.quantity, price: formatCents(it.priceCents) })}</div>
+                <div className="text-xs text-slate-500">{t("statusLine", { status: itemStatus(t, it.status) })}</div>
               </div>
               <div className="flex items-center gap-3">
                 <span className="font-black">{formatCents(it.priceCents * it.quantity)}</span>
@@ -48,13 +56,13 @@ export default async function SupplierOrderDetailPage({ params }: { params: { id
         </ul>
 
         <aside className="card h-fit space-y-1 text-sm">
-          <h3 className="mb-2 font-bold">Ship to</h3>
+          <h3 className="mb-2 font-bold">{t("shipTo")}</h3>
           <div>{order.shipName}{order.shipCompany ? ` · ${order.shipCompany}` : ""}</div>
           <div>{order.shipAddress}</div>
           <div>{order.shipCity}{order.shipRegion ? `, ${order.shipRegion}` : ""} {order.shipPostal}</div>
           <div>{order.shipCountry}</div>
-          {order.shipPhone && <div>{order.shipPhone}</div>}
-          {order.notes && <><div className="mt-3 font-bold text-slate-700">Notes</div><div className="text-slate-700">{order.notes}</div></>}
+          {order.shipPhone && <div dir="ltr" className="text-start">{order.shipPhone}</div>}
+          {order.notes && <><div className="mt-3 font-bold text-slate-700">{t("notes")}</div><div className="text-slate-700">{order.notes}</div></>}
         </aside>
       </div>
     </div>

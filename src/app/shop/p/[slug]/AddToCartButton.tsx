@@ -1,9 +1,14 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useT } from "@/lib/i18n/client";
+import { shop } from "@/lib/i18n/messages/shop";
+import { common } from "@/lib/i18n/messages/common";
 
 export default function AddToCartButton({ productId, maxStock }: { productId: string; maxStock: number }) {
   const router = useRouter();
+  const t = useT(shop);
+  const tc = useT(common);
   const [qty, setQty] = useState(1);
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -17,8 +22,8 @@ export default function AddToCartButton({ productId, maxStock }: { productId: st
     });
     setLoading(false);
     if (res.status === 401) { router.push(`/login?callbackUrl=${encodeURIComponent(window.location.pathname)}`); return false; }
-    if (!res.ok) { const d = await res.json().catch(() => ({})); setMsg(d.error || "Failed to add to cart"); return false; }
-    setMsg("Added to cart");
+    if (!res.ok) { const d = await res.json().catch(() => ({})); setMsg(d.error || t("addFailed")); return false; }
+    setMsg(t("added"));
     router.refresh();
     return true;
   }
@@ -37,15 +42,15 @@ export default function AddToCartButton({ productId, maxStock }: { productId: st
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
-        <label className="text-sm text-slate-600">Qty</label>
+        <label htmlFor="atc-qty" className="text-sm text-slate-600">{tc("qty")}</label>
         <div className="flex items-center rounded-xl border border-slate-200 bg-slate-100">
-          <button type="button" onClick={() => setQty(Math.max(1, qty - 1))} className="px-3 py-2 hover:text-brand">−</button>
-          <input value={qty} onChange={(e) => setQty(Math.max(1, Math.min(maxStock || 999, Number(e.target.value) || 1)))} className="w-12 bg-transparent text-center" />
-          <button type="button" onClick={() => setQty(qty + 1)} className="px-3 py-2 hover:text-brand">+</button>
+          <button type="button" onClick={() => setQty(Math.max(1, qty - 1))} aria-label={t("decrease")} className="px-3 py-2 hover:text-brand">−</button>
+          <input id="atc-qty" dir="ltr" inputMode="numeric" value={qty} onChange={(e) => setQty(Math.max(1, Math.min(maxStock || 999, Number(e.target.value) || 1)))} className="w-12 bg-transparent text-center" />
+          <button type="button" onClick={() => setQty(qty + 1)} aria-label={t("increase")} className="px-3 py-2 hover:text-brand">+</button>
         </div>
-        <button onClick={add} disabled={loading} className="btn-primary flex-1">{loading ? "Adding..." : "Add to Cart"}</button>
+        <button onClick={add} disabled={loading} className="btn-primary flex-1">{loading ? t("adding") : t("addToCart")}</button>
       </div>
-      <button type="button" onClick={quote} disabled={loading} className="btn-secondary w-full">Buy on Net 30 terms</button>
+      <button type="button" onClick={quote} disabled={loading} className="btn-secondary w-full">{t("buyNet30")}</button>
       {msg && <p className="text-sm text-brand">{msg}</p>}
     </div>
   );

@@ -5,9 +5,13 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import AccountForm from "./AccountForm";
 import DeleteAccount from "./DeleteAccount";
+import { getT } from "@/lib/i18n/server";
+import { account } from "@/lib/i18n/messages/account";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Account settings" };
+export async function generateMetadata() {
+  return { title: getT(account)("metaTitle") };
+}
 
 export default async function AccountPage() {
   const session = await getServerSession(authOptions);
@@ -19,20 +23,21 @@ export default async function AccountPage() {
     include: { supplierProfile: true },
   });
   if (!user) redirect("/login");
+  const t = getT(account);
 
   return (
     <div className="mx-auto max-w-2xl py-10">
-      <h1 className="font-display text-4xl font-bold uppercase tracking-tight">Account settings</h1>
+      <h1 className="font-display text-4xl font-bold uppercase tracking-tight">{t("title")}</h1>
       <p className="mt-2 text-slate-600">
-        Your sign-in details and contact information.
+        {t("intro")}
         {user.role === "WELDER" && (
           <>
             {" "}
-            Your public welding profile lives on the{" "}
+            {t("welderIntroBefore")}{" "}
             <Link href="/dashboard/profile" className="text-brand underline underline-offset-2">
-              welder profile page
+              {t("welderLink")}
             </Link>
-            .
+            {t("welderIntroAfter")}
           </>
         )}
       </p>

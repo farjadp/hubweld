@@ -9,6 +9,9 @@ import CartItems from "./CartItems";
 import AskForQuotes from "./AskForQuotes";
 import { actingOrg, hasScope } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
+import { getT } from "@/lib/i18n/server";
+import { cart as cartMsgs } from "@/lib/i18n/messages/cart";
+import { common } from "@/lib/i18n/messages/common";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +19,8 @@ export default async function CartPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login?callbackUrl=/cart");
   const me = session.user as any;
+  const t = getT(cartMsgs);
+  const tc = getT(common);
   const cart = await getOrCreateCart(me.id);
 
   // Priced in the first enabled order currency (CAD), conversions included.
@@ -39,28 +44,28 @@ export default async function CartPage() {
 
   return (
     <div>
-      <h1 className="mb-6 text-3xl font-black tracking-tight">Your cart</h1>
+      <h1 className="mb-6 text-3xl font-black tracking-tight">{t("yourCart")}</h1>
       {items.length === 0 ? (
         <div className="card text-center">
-          <p className="text-slate-700">Your cart is empty.</p>
-          <Link href="/shop" className="btn-primary mt-4 inline-block">Browse the shop</Link>
+          <p className="text-slate-700">{t("empty")}</p>
+          <Link href="/shop" className="btn-primary mt-4 inline-block">{t("browseShop")}</Link>
         </div>
       ) : (
         <div className="grid gap-6 md:grid-cols-[1fr_320px]">
           <CartItems initial={items} currency={currency} />
           <aside className="card h-fit sticky top-24">
-            <h3 className="mb-3 font-bold">Order summary</h3>
+            <h3 className="mb-3 font-bold">{t("orderSummary")}</h3>
             {quote && !quote.ok && <p role="alert" className="mb-2 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">{quote.error}</p>}
-            <Row label="Subtotal" value={formatCents(totals.subtotalCents)} />
-            <Row label={totals.shippingCents === 0 ? "Shipping (free over $500)" : "Shipping (est.)"} value={formatCents(totals.shippingCents)} />
+            <Row label={tc("subtotal")} value={formatCents(totals.subtotalCents)} />
+            <Row label={totals.shippingCents === 0 ? t("shippingFree") : t("shippingEst")} value={formatCents(totals.shippingCents)} />
             {/* No shipping address yet, so there is no province to tax against. */}
-            <Row label="Tax" value="Set at checkout" />
+            <Row label={t("tax")} value={t("taxAtCheckout")} />
             <div className="my-3 h-px bg-slate-100" />
-            <Row label="Total before tax" value={formatCents(totals.totalCents)} bold />
-            <Link href="/checkout" className="btn-primary mt-4 block text-center">Proceed to Checkout</Link>
+            <Row label={t("totalBeforeTax")} value={formatCents(totals.totalCents)} bold />
+            <Link href="/checkout" className="btn-primary mt-4 block text-center">{t("proceed")}</Link>
             {canAsk && <AskForQuotes sellerCount={sellers.size} defaultCity={myCity} />}
-            <Link href="/shop" className="btn-secondary mt-2 block text-center">Continue shopping</Link>
-            <p className="mt-3 text-xs text-slate-500">Approved business buyers can switch to Net 30 terms at checkout.</p>
+            <Link href="/shop" className="btn-secondary mt-2 block text-center">{t("continueShopping")}</Link>
+            <p className="mt-3 text-xs text-slate-500">{t("net30Hint")}</p>
           </aside>
         </div>
       )}

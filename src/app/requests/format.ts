@@ -1,13 +1,35 @@
-/** "closes in 3 days", "closes in 5 h", "closed" — shared by the board and detail pages. */
-export function closesIn(closesAt: Date | string, now: Date = new Date()): string {
+import type { Locale } from "@/lib/i18n/config";
+import { makeT } from "@/lib/i18n/translate";
+import { requestsShared } from "@/lib/i18n/messages/requests-shared";
+
+type SharedKey = keyof typeof requestsShared.en;
+
+/**
+ * "closes in 3 days", "closes in 5 h", "closed" — shared by the board and
+ * detail pages. English unless a locale is given.
+ */
+export function closesIn(closesAt: Date | string, now: Date = new Date(), locale: Locale = "en"): string {
+  const t = makeT(requestsShared, locale);
   const ms = new Date(closesAt).getTime() - now.getTime();
-  if (ms <= 0) return "Closed";
+  if (ms <= 0) return t("closed");
   const hours = Math.floor(ms / 3_600_000);
-  if (hours < 1) return "Closes in under an hour";
-  if (hours < 48) return `Closes in ${hours} h`;
-  return `Closes in ${Math.floor(hours / 24)} days`;
+  if (hours < 1) return t("closesUnderHour");
+  if (hours < 48) return t("closesInHours", { n: hours });
+  return t("closesInDays", { n: Math.floor(hours / 24) });
 }
 
+/**
+ * A translated enum label: `label("status", "OPEN", "fa")`. Prefixes:
+ * status, quoteStatus, invite, decline, cond, incoterm. Unknown values come
+ * back as they are.
+ */
+export function enumLabel(prefix: "status" | "quoteStatus" | "invite" | "decline" | "cond" | "incoterm", value: string, locale: Locale): string {
+  const key = `${prefix}_${value}`;
+  if (!(key in requestsShared.en)) return value;
+  return makeT(requestsShared, locale)(key as SharedKey);
+}
+
+/** English labels, kept for the admin pages, which stay in English. */
 export const STATUS_LABEL: Record<string, string> = {
   OPEN: "Open",
   PARTIALLY_AWARDED: "Partly awarded",

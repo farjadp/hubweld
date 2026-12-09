@@ -44,7 +44,7 @@ function NavLink({ href, children }: { href: string; children: React.ReactNode }
   return (
     <Link
       href={href}
-      className={`relative py-1 text-sm font-medium transition-colors after:absolute after:bottom-0 after:start-0 after:h-[2px] after:w-full after:origin-left after:scale-x-0 after:bg-brand after:transition-transform after:duration-200 hover:text-slate-900 hover:after:scale-x-100 ${active ? "text-slate-900 after:scale-x-100" : "text-slate-600"}`}
+      className={`relative whitespace-nowrap py-1 text-sm font-medium transition-colors after:absolute after:bottom-0 after:start-0 after:h-[2px] after:w-full after:origin-left after:scale-x-0 after:bg-brand after:transition-transform after:duration-200 hover:text-slate-900 hover:after:scale-x-100 ${active ? "text-slate-900 after:scale-x-100" : "text-slate-600"}`}
     >
       {children}
     </Link>

@@ -23,7 +23,8 @@ const navItems = [
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   return (
-    <div className="flex min-h-[calc(100vh-80px)] gap-0">
+    // Admin stays English for now; keep it LTR when the site is in Persian.
+    <div lang="en" dir="ltr" className="flex min-h-[calc(100vh-80px)] gap-0">
       {/* Sidebar */}
       <aside className="sticky top-[72px] h-[calc(100vh-72px)] w-56 shrink-0 overflow-y-auto border-e border-slate-200 bg-slate-50 py-6">
         <div className="mb-6 px-5">

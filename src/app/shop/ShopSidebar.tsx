@@ -1,11 +1,14 @@
 import Link from "next/link";
+import { getT } from "@/lib/i18n/server";
+import { shop } from "@/lib/i18n/messages/shop";
 
 type Cat = { id: string; slug: string; name: string; children: { id: string; slug: string; name: string }[] };
 
 export function ShopSidebar({ categories, activeSlug }: { categories: Cat[]; activeSlug?: string }) {
+  const t = getT(shop);
   return (
     <aside className="card sticky top-24 h-fit">
-      <h3 className="mb-3 text-sm font-bold uppercase tracking-wide text-slate-600">Shop by category</h3>
+      <h3 className="mb-3 text-sm font-bold uppercase tracking-wide text-slate-600">{t("shopByCategory")}</h3>
       <ul className="space-y-3 text-sm">
         {categories.map((c) => (
           <li key={c.id}>

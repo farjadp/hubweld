@@ -8,6 +8,9 @@ import { formatAmount } from "@/lib/money";
 import { asCurrency } from "@/lib/currency";
 import { completedOrderCounts } from "@/lib/requests";
 import { COMPANY_TYPE_LABEL, splitList } from "@/lib/supplier-profile";
+import { getT, getLocale } from "@/lib/i18n/server";
+import { shop, type ShopKey } from "@/lib/i18n/messages/shop";
+import { formatNumber } from "@/lib/i18n/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -20,13 +23,16 @@ async function load(id: string) {
 
 export async function generateMetadata({ params }: { params: { id: string } }) {
   const p = await load(params.id);
-  return { title: p?.approved ? `${p.businessName || p.user.name} · Supplier` : "Supplier" };
+  const t = getT(shop);
+  return { title: p?.approved ? t("supplierMetaTitle", { name: p.businessName || p.user.name }) : t("supplierMeta") };
 }
 
 /** A supplier's public profile: who they are, what they carry, and their live catalogue. */
 export default async function SupplierPage({ params }: { params: { id: string } }) {
   const p = await load(params.id);
   if (!p || p.user.banned) notFound();
+  const locale = getLocale();
+  const t = getT(shop, locale);
   const session = await getServerSession(authOptions);
   const me = session?.user as { id: string; role: string } | undefined;
   const own = me?.id === p.userId;
@@ -44,17 +50,17 @@ export default async function SupplierPage({ params }: { params: { id: string } 
   const markets = splitList(p.markets);
   const certs = splitList(p.certifications);
   const facts = [
-    p.companyType && COMPANY_TYPE_LABEL[p.companyType as keyof typeof COMPANY_TYPE_LABEL],
-    p.yearFounded && `Since ${p.yearFounded}`,
-    p.employees && `${p.employees} employees`,
-    `${counts[p.userId] ?? 0} completed order${counts[p.userId] === 1 ? "" : "s"} on HubWeld`,
+    p.companyType && p.companyType in COMPANY_TYPE_LABEL && t(`type_${p.companyType}` as ShopKey),
+    p.yearFounded && t("since", { year: formatNumber(p.yearFounded, locale, { useGrouping: false }) }),
+    p.employees && t("employees", { range: p.employees }),
+    t("completedOrders", { n: counts[p.userId] ?? 0 }),
   ].filter(Boolean) as string[];
 
   return (
     <div className="space-y-6 py-6">
       {!p.approved && (
         <p className="rounded-sm border border-amber-500/40 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          Preview: this profile becomes public once HubWeld verifies the supplier.
+          {t("previewNote")}
         </p>
       )}
       <header className="card">
@@ -63,13 +69,13 @@ export default async function SupplierPage({ params }: { params: { id: string } 
           <div className="min-w-0 flex-1">
             <h1 className="text-3xl font-black tracking-tight">{name}</h1>
             <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
-              {p.approved && <span className="inline-flex items-center gap-1 font-semibold text-green-700"><BadgeCheck size={14} /> Verified supplier</span>}
+              {p.approved && <span className="inline-flex items-center gap-1 font-semibold text-green-700"><BadgeCheck size={14} /> {t("verifiedSupplier")}</span>}
               {p.user.city && <span className="inline-flex items-center gap-1"><MapPin size={14} /> {p.user.city}</span>}
               {facts.map((f) => <span key={f}>{f}</span>)}
             </div>
           </div>
           <div className="flex gap-3 text-slate-500">
-            {p.website && /^https?:\/\//.test(p.website) && <a href={p.website} target="_blank" rel="noopener noreferrer nofollow" aria-label="Website" className="hover:text-slate-900"><Globe size={18} /></a>}
+            {p.website && /^https?:\/\//.test(p.website) && <a href={p.website} target="_blank" rel="noopener noreferrer nofollow" aria-label={t("website")} className="hover:text-slate-900"><Globe size={18} /></a>}
             {p.linkedinUrl && <a href={p.linkedinUrl} target="_blank" rel="noopener noreferrer nofollow" aria-label="LinkedIn" className="hover:text-slate-900"><Linkedin size={18} /></a>}
             {p.youtubeUrl && <a href={p.youtubeUrl} target="_blank" rel="noopener noreferrer nofollow" aria-label="YouTube" className="hover:text-slate-900"><Youtube size={18} /></a>}
           </div>
@@ -77,7 +83,7 @@ export default async function SupplierPage({ params }: { params: { id: string } 
         {p.description && <p className="mt-4 whitespace-pre-line text-slate-700">{p.description}</p>}
         {(brands.length > 0 || markets.length > 0 || certs.length > 0) && (
           <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-3">
-            {[["Brands", brands], ["Markets", markets], ["Certifications", certs]].map(([label, items]) =>
+            {[[t("brands"), brands], [t("markets"), markets], [t("certifications"), certs]].map(([label, items]) =>
               (items as string[]).length ? (
                 <div key={label as string}>
                   <dt className="font-semibold text-slate-900">{label as string}</dt>
@@ -91,10 +97,10 @@ export default async function SupplierPage({ params }: { params: { id: string } 
 
       <section>
         <div className="mb-3 flex items-baseline justify-between">
-          <h2 className="font-bold">Catalogue ({productCount})</h2>
+          <h2 className="font-bold">{t("catalogue", { n: productCount })}</h2>
         </div>
         {products.length === 0 ? (
-          <p className="text-sm text-slate-500">No products listed yet.</p>
+          <p className="text-sm text-slate-500">{t("noProductsListed")}</p>
         ) : (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {products.map((x) => (

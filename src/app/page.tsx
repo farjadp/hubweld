@@ -1,3 +1,4 @@
+import { EnglishOnly } from "@/components/EnglishOnly";
 import { asCurrency } from "@/lib/currency";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -136,7 +137,8 @@ export default async function HomePage() {
   };
 
   return (
-    <>
+    // Landing copy is English-only for now (marketing pages are a later phase).
+    <EnglishOnly>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }} />
@@ -406,6 +408,6 @@ export default async function HomePage() {
         </div>
         </Reveal>
       </section>
-    </>
+    </EnglishOnly>
   );
 }

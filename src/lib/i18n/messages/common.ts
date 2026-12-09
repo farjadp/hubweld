@@ -72,7 +72,7 @@ export const shell = defineMessages({
     shop: "فروشگاه",
     requests: "درخواست‌ها",
     auctions: "مزایده‌ها",
-    jobs: "آگهی‌های کار",
+    jobs: "مشاغل",
     welders: "جوشکارها",
     app: "اپلیکیشن",
     partRequests: "درخواست قطعه",

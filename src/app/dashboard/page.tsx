@@ -5,6 +5,10 @@ import { actingOrg, canSell } from "@/lib/org";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { formatDollars } from "@/lib/money";
+import { getT } from "@/lib/i18n/server";
+import { dashboard } from "@/lib/i18n/messages/dashboard";
+
+type DashKey = keyof typeof dashboard.en;
 
 export const dynamic = "force-dynamic";
 
@@ -12,24 +16,26 @@ export default async function DashboardPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login?callbackUrl=/dashboard");
   const me = session.user as any;
+  const t = getT(dashboard);
+  const label = (prefix: "jobStatus_" | "bidStatus_", s: string) => (`${prefix}${s}` in dashboard.en ? t(`${prefix}${s}` as DashKey) : s);
 
   if (me.role === "CUSTOMER") {
     const jobs = await prisma.job.findMany({ where: { customerId: me.id }, include: { _count: { select: { bids: true } } }, orderBy: { createdAt: "desc" } });
     // A customer invited into a supplier company also sells for it.
     const org = await actingOrg(me);
     return (
-      <Wrapper title={`Welcome, ${me.name}`} subtitle="Your posted jobs and bids overview.">
+      <Wrapper title={t("welcome", { name: me.name })} subtitle={t("customerSubtitle")}>
         <div className="mb-4 flex justify-end gap-2">
-          {canSell(org) && <Link href="/dashboard/supplier" className="btn-secondary">{org.name}: supplier dashboard</Link>}
-          <Link href="/jobs/new" className="btn-primary">Post a Job</Link>
+          {canSell(org) && <Link href="/dashboard/supplier" className="btn-secondary">{t("supplierDashboardLink", { org: org.name })}</Link>}
+          <Link href="/jobs/new" className="btn-primary">{t("postJob")}</Link>
         </div>
-        <Stats items={[["Active jobs", jobs.filter((j) => j.status !== "COMPLETED" && j.status !== "CANCELLED").length], ["Total bids received", jobs.reduce((a, j) => a + j._count.bids, 0)], ["Completed", jobs.filter((j) => j.status === "COMPLETED").length]]} />
-        <h3 className="mt-8 mb-2 font-bold">My jobs</h3>
-        {jobs.length === 0 ? <p className="text-slate-600">No jobs yet. Post your first one.</p> : (
+        <Stats items={[[t("activeJobs"), jobs.filter((j) => j.status !== "COMPLETED" && j.status !== "CANCELLED").length], [t("totalBids"), jobs.reduce((a, j) => a + j._count.bids, 0)], [t("completed"), jobs.filter((j) => j.status === "COMPLETED").length]]} />
+        <h3 className="mt-8 mb-2 font-bold">{t("myJobs")}</h3>
+        {jobs.length === 0 ? <p className="text-slate-600">{t("noJobs")}</p> : (
           <ul className="grid gap-3">{jobs.map((j) => (
             <li key={j.id} className="card flex items-center justify-between">
-              <div><Link href={`/jobs/${j.id}`} className="font-bold hover:text-brand">{j.title}</Link><div className="text-xs text-slate-600">{j.city} · {j.category} · {j._count.bids} bids</div></div>
-              <span className="badge bg-slate-100">{j.status}</span>
+              <div><Link href={`/jobs/${j.id}`} className="font-bold hover:text-brand">{j.title}</Link><div className="text-xs text-slate-600">{j.city} · {j.category} · {t("bidsCount", { n: j._count.bids })}</div></div>
+              <span className="badge bg-slate-100">{label("jobStatus_", j.status)}</span>
             </li>
           ))}</ul>
         )}
@@ -55,28 +61,28 @@ export default async function DashboardPage() {
     };
 
     return (
-      <Wrapper title={`Welcome, ${me.name}`} subtitle="Your active jobs, bids, and profile.">
+      <Wrapper title={t("welcome", { name: me.name })} subtitle={t("welderSubtitle")}>
         <div className="mb-4 flex flex-wrap justify-between gap-2">
-          <Link href="/jobs" className="btn-secondary">Browse Jobs</Link>
-          <Link href="/dashboard/profile" className="btn-primary">{profile?.approved ? "Edit profile" : "Complete profile →"}</Link>
+          <Link href="/jobs" className="btn-secondary">{t("browseJobs")}</Link>
+          <Link href="/dashboard/profile" className="btn-primary">{profile?.approved ? t("editProfile") : t("completeProfile")}</Link>
         </div>
 
         {!profile?.approved && (
           <div className="mb-4 rounded-xl border border-amber-600/30 bg-amber-600/10 p-4 text-sm text-amber-800">
-            ⚠ Complete your profile to appear in the directory and attract more clients.
+            {t("completeProfileWarning")}
           </div>
         )}
 
         <Stats items={[
-          ["Active jobs", activeJobs.length],
-          ["Pending bids", pendingBids.length],
-          ["Completed", completedJobs.length],
+          [t("activeJobs"), activeJobs.length],
+          [t("pendingBids"), pendingBids.length],
+          [t("completed"), completedJobs.length],
         ]} />
 
         {/* Active / In-progress jobs */}
         {activeJobs.length > 0 && (
           <>
-            <h3 className="mt-8 mb-2 font-bold">Active Jobs</h3>
+            <h3 className="mt-8 mb-2 font-bold">{t("activeJobsHeading")}</h3>
             <ul className="grid gap-3">
               {activeJobs.map((b) => (
                 <li key={b.id} className="card flex items-center justify-between border-violet-600/20">
@@ -84,7 +90,7 @@ export default async function DashboardPage() {
                     <Link href={`/jobs/${b.jobId}`} className="font-bold hover:text-brand">{b.job.title}</Link>
                     <div className="text-xs text-slate-600">{b.job.city} · {formatDollars(b.amount)}</div>
                   </div>
-                  <span className={`badge ${statusColor[b.job.status] ?? "bg-slate-100"}`}>{b.job.status.replace("_", " ")}</span>
+                  <span className={`badge ${statusColor[b.job.status] ?? "bg-slate-100"}`}>{label("jobStatus_", b.job.status)}</span>
                 </li>
               ))}
             </ul>
@@ -92,8 +98,8 @@ export default async function DashboardPage() {
         )}
 
         {/* Pending bids */}
-        <h3 className="mt-8 mb-2 font-bold">My Bids</h3>
-        {bids.length === 0 ? <p className="text-slate-600">No bids yet. Browse open jobs.</p> : (
+        <h3 className="mt-8 mb-2 font-bold">{t("myBids")}</h3>
+        {bids.length === 0 ? <p className="text-slate-600">{t("noBids")}</p> : (
           <ul className="grid gap-3">
             {bids.filter((b) => b.status !== "ACCEPTED" || !["ASSIGNED","IN_PROGRESS","COMPLETED"].includes(b.job.status)).map((b) => (
               <li key={b.id} className="card flex items-center justify-between">
@@ -101,7 +107,7 @@ export default async function DashboardPage() {
                   <Link href={`/jobs/${b.jobId}`} className="font-bold hover:text-brand">{b.job.title}</Link>
                   <div className="text-xs text-slate-600">{b.job.city} · {formatDollars(b.amount)}</div>
                 </div>
-                <span className={`badge ${statusColor[b.status] ?? "bg-slate-100"}`}>{b.status}</span>
+                <span className={`badge ${statusColor[b.status] ?? "bg-slate-100"}`}>{label("bidStatus_", b.status)}</span>
               </li>
             ))}
           </ul>

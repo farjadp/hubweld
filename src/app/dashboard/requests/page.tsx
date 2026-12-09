@@ -7,7 +7,9 @@ import { prisma } from "@/lib/prisma";
 import { actingOrg, buyerOrgIdFor, canSell } from "@/lib/org";
 import { formatCents } from "@/lib/money";
 import { canPostRequest, effectiveStatus } from "@/lib/requests";
-import { closesIn, QUOTE_STATUS_LABEL, STATUS_LABEL, STATUS_STYLE } from "@/app/requests/format";
+import { closesIn, enumLabel, STATUS_STYLE } from "@/app/requests/format";
+import { getLocale, getT } from "@/lib/i18n/server";
+import { requestsList } from "@/lib/i18n/messages/requests-list";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +19,8 @@ export default async function MyRequestsPage() {
   const me = session?.user as { id: string; role: string } | undefined;
   if (!me) redirect("/login?callbackUrl=/dashboard/requests");
   const now = new Date();
+  const locale = getLocale();
+  const t = getT(requestsList, locale);
   const org = await actingOrg(me);
   const seller = canSell(org);
   const buyerOrgId = buyerOrgIdFor(org);
@@ -43,19 +47,19 @@ export default async function MyRequestsPage() {
   return (
     <div className="py-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-3xl font-black tracking-tight">Requests &amp; quotes</h1>
+        <h1 className="text-3xl font-black tracking-tight">{t("pageTitle")}</h1>
         <div className="flex gap-2">
-          {seller && <Link href="/requests" className="btn-secondary text-sm">Open requests</Link>}
-          {canPostRequest(me.role) && buyerOrgId && <Link href="/requests/new" className="btn-primary text-sm">Post a request</Link>}
+          {seller && <Link href="/requests" className="btn-secondary text-sm">{t("openRequests")}</Link>}
+          {canPostRequest(me.role) && buyerOrgId && <Link href="/requests/new" className="btn-primary text-sm">{t("postRequest")}</Link>}
         </div>
       </div>
 
       {seller && (
         <section className="mt-8">
-          <h2 className="mb-3 font-bold">Quotes your company sent</h2>
+          <h2 className="mb-3 font-bold">{t("quotesSent")}</h2>
           {quotes.length === 0 ? (
             <div className="card text-sm text-slate-500">
-              No quotes yet. <Link href="/requests" className="font-semibold text-brand hover:underline">Browse open requests</Link>.
+              {t("noQuotes")} <Link href="/requests" className="font-semibold text-brand hover:underline">{t("browseOpen")}</Link>
             </div>
           ) : (
             <ul className="grid gap-2">
@@ -67,11 +71,11 @@ export default async function MyRequestsPage() {
                       <div>
                         <div className="font-mono text-[11px] uppercase tracking-wider text-slate-500">{requestNumber(q.request)}</div>
                         <div className="font-bold text-slate-900">{q.request.title}</div>
-                        <div className="text-xs text-slate-500">{q.request.shipCity} · {rs === "OPEN" ? closesIn(q.request.closesAt, now) : STATUS_LABEL[rs]}</div>
+                        <div className="text-xs text-slate-500">{q.request.shipCity} · {rs === "OPEN" ? closesIn(q.request.closesAt, now, locale) : enumLabel("status", rs, locale)}</div>
                       </div>
                       <div className="flex items-center gap-3">
                         <span className="font-mono font-semibold">{formatCents(q.subtotalCents + q.shippingCents)}</span>
-                        <span className={`badge ${q.status === "ACCEPTED" ? "bg-green-600/15 text-green-700" : "bg-slate-100 text-slate-600"}`}>{QUOTE_STATUS_LABEL[q.status]}</span>
+                        <span className={`badge ${q.status === "ACCEPTED" ? "bg-green-600/15 text-green-700" : "bg-slate-100 text-slate-600"}`}>{enumLabel("quoteStatus", q.status, locale)}</span>
                       </div>
                     </Link>
                   </li>
@@ -84,10 +88,10 @@ export default async function MyRequestsPage() {
 
       {(canPostRequest(me.role) || requests.length > 0) && (
         <section className="mt-8">
-          <h2 className="mb-3 font-bold">Your requests</h2>
+          <h2 className="mb-3 font-bold">{t("yourRequests")}</h2>
           {requests.length === 0 ? (
             <div className="card text-sm text-slate-500">
-              Need a part the shop doesn&rsquo;t list? <Link href="/requests/new" className="font-semibold text-brand hover:underline">Post a request</Link> and verified suppliers will quote.
+              {t("emptyBefore")} <Link href="/requests/new" className="font-semibold text-brand hover:underline">{t("emptyLink")}</Link> {t("emptyAfter")}
             </div>
           ) : (
             <ul className="grid gap-2">
@@ -100,11 +104,11 @@ export default async function MyRequestsPage() {
                         <div className="font-mono text-[11px] uppercase tracking-wider text-slate-500">{requestNumber(r)}</div>
                         <div className="font-bold text-slate-900">{r.title}</div>
                         <div className="text-xs text-slate-500">
-                          {r._count.items} item{r._count.items === 1 ? "" : "s"} · {r._count.quotes} quote{r._count.quotes === 1 ? "" : "s"}
-                          {s === "OPEN" && ` · ${closesIn(r.closesAt, now)}`}
+                          {t("counts", { items: r._count.items, quotes: r._count.quotes })}
+                          {s === "OPEN" && ` · ${closesIn(r.closesAt, now, locale)}`}
                         </div>
                       </div>
-                      <span className={`badge ${STATUS_STYLE[s]}`}>{STATUS_LABEL[s]}</span>
+                      <span className={`badge ${STATUS_STYLE[s]}`}>{enumLabel("status", s, locale)}</span>
                     </Link>
                   </li>
                 );

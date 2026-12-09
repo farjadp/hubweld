@@ -5,6 +5,8 @@ import { formatAmount, formatCents } from "@/lib/money";
 import { asCurrency, convert, RATES, type Currency } from "@/lib/currency";
 import type { RequestView } from "@/lib/requests";
 import AwardButton from "../AwardButton";
+import { useT } from "@/lib/i18n/client";
+import { compareQuotes } from "@/lib/i18n/messages/requests-quotes";
 
 type Quote = RequestView["quotes"][number];
 type Item = RequestView["items"][number];
@@ -23,6 +25,7 @@ export default function CompareMatrix({
   blockedReason: string;
   shipDefaults: Ship;
 }) {
+  const t = useT(compareQuotes);
   const now = Date.now();
   const live = (q: Quote) => new Date(q.validUntil).getTime() > now;
   // Which quote lines can still be chosen, per request line.
@@ -66,32 +69,32 @@ export default function CompareMatrix({
   const freight = pickedQuotes.filter((q) => !q.lines.some((l) => l.awarded)).reduce((a, q) => a + inOne(q.shippingCents, q.currency), 0);
   const split = pickedQuotes.filter((q) => !q.allowPartial && picks.filter((p) => p.q.id === q.id).length !== q.lines.filter((l) => !l.awarded).length);
 
-  if (quotes.length === 0) return <p className="card text-sm text-slate-500">No quotes to compare yet.</p>;
+  if (quotes.length === 0) return <p className="card text-sm text-slate-500">{t("noQuotes")}</p>;
 
   return (
     <div className="space-y-4">
       {awardable && (
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn-secondary text-sm" onClick={() => best(({ q, l }) => cad(l.unitPriceCents * l.quantity, q.currency))}>Award cheapest per line</button>
-          <button type="button" className="btn-secondary text-sm" onClick={() => best(({ q, l }) => l.leadTimeDays * 1e9 + cad(l.unitPriceCents * l.quantity, q.currency))}>Award fastest per line</button>
-          <button type="button" className="btn-secondary text-sm" onClick={() => setChosen({})}>Clear</button>
+          <button type="button" className="btn-secondary text-sm" onClick={() => best(({ q, l }) => cad(l.unitPriceCents * l.quantity, q.currency))}>{t("cheapestPerLine")}</button>
+          <button type="button" className="btn-secondary text-sm" onClick={() => best(({ q, l }) => l.leadTimeDays * 1e9 + cad(l.unitPriceCents * l.quantity, q.currency))}>{t("fastestPerLine")}</button>
+          <button type="button" className="btn-secondary text-sm" onClick={() => setChosen({})}>{t("clear")}</button>
         </div>
       )}
       <div className="card -mx-4 overflow-x-auto sm:mx-0">
         <table className="w-full min-w-[640px] border-collapse text-sm">
           <thead>
             <tr className="border-b border-slate-200 text-start align-bottom">
-              <th className="py-2 pe-3 font-semibold text-slate-500">Line</th>
+              <th className="py-2 pe-3 font-semibold text-slate-500">{t("colLine")}</th>
               {quotes.map((q) => (
                 <th key={q.id} className="px-3 py-2">
-                  <div className="font-bold text-slate-900">{q.label}</div>
+                  <div className="font-bold text-slate-900"><bdi>{q.label}</bdi></div>
                   <div className="flex items-center gap-1 text-xs font-normal text-slate-500">
                     {q.verified && <BadgeCheck size={12} className="text-green-700" />}
-                    {q.verified ? "Verified" : "Unverified"} · {q.currency}
-                    {q.revision > 1 && ` · rev ${q.revision}`}
+                    {q.verified ? t("verified") : t("unverified")} · {q.currency}
+                    {q.revision > 1 && ` · ${t("rev", { n: q.revision })}`}
                   </div>
-                  {!q.allowPartial && <div className="text-xs font-semibold text-amber-700">All or nothing</div>}
-                  {!live(q) && <div className="text-xs font-semibold text-slate-500">Expired</div>}
+                  {!q.allowPartial && <div className="text-xs font-semibold text-amber-700">{t("allOrNothing")}</div>}
+                  {!live(q) && <div className="text-xs font-semibold text-slate-500">{t("expired")}</div>}
                 </th>
               ))}
             </tr>
@@ -104,7 +107,7 @@ export default function CompareMatrix({
                 <tr key={it.id} className="border-b border-slate-100 align-top">
                   <td className="py-2 pe-3 text-slate-700">
                     {it.quantity} × {it.description}
-                    {it.awarded && <div className="text-xs font-semibold text-green-700">Awarded</div>}
+                    {it.awarded && <div className="text-xs font-semibold text-green-700">{t("awarded")}</div>}
                   </td>
                   {quotes.map((q) => {
                     const l = q.lines.find((x) => x.requestItemId === it.id);
@@ -121,21 +124,21 @@ export default function CompareMatrix({
                               name={`line-${it.id}`}
                               checked={on}
                               onChange={() => setChosen((c) => ({ ...c, [it.id]: l.id }))}
-                              aria-label={`${q.label} for ${it.description}`}
+                              aria-label={t("forItem", { label: q.label, item: it.description })}
                             />
                           )}
                           <span>
                             <span className="font-mono">{formatAmount(total, asCurrency(q.currency))}</span>
                             {q.currency !== "CAD" && <span className="block text-xs text-slate-500">≈ {formatCents(total, "CAD", asCurrency(q.currency))}</span>}
                             <span className="block text-xs text-slate-500">
-                              {l.quantity < it.quantity && <span className="font-semibold text-amber-700">{l.quantity} of {it.quantity} · </span>}
-                              {l.leadTimeDays} d{l.countryOfOrigin && ` · ${l.countryOfOrigin}`}
+                              {l.quantity < it.quantity && <span className="font-semibold text-amber-700">{t("partialQty", { q: l.quantity, total: it.quantity })} · </span>}
+                              {t("days", { n: l.leadTimeDays })}{l.countryOfOrigin && ` · ${l.countryOfOrigin}`}
                             </span>
-                            {l.isSubstitute && <span className="block text-xs font-semibold text-amber-700">Substitute</span>}
+                            {l.isSubstitute && <span className="block text-xs font-semibold text-amber-700">{t("substitute")}</span>}
                             <span className="mt-0.5 flex flex-wrap gap-1">
-                              {low !== null && cad(total, q.currency) === low && <span className="badge bg-green-600/15 text-green-700">Cheapest</span>}
-                              {fast !== null && l.leadTimeDays === fast && <span className="badge bg-blue-600/15 text-blue-700">Fastest</span>}
-                              {l.awarded && <span className="badge bg-green-600/15 text-green-700">Awarded</span>}
+                              {low !== null && cad(total, q.currency) === low && <span className="badge bg-green-600/15 text-green-700">{t("cheapest")}</span>}
+                              {fast !== null && l.leadTimeDays === fast && <span className="badge bg-blue-600/15 text-blue-700">{t("fastest")}</span>}
+                              {l.awarded && <span className="badge bg-green-600/15 text-green-700">{t("awarded")}</span>}
                             </span>
                           </span>
                         </label>
@@ -146,16 +149,16 @@ export default function CompareMatrix({
               );
             })}
             <tr className="border-b border-slate-100">
-              <td className="py-2 pe-3 text-slate-500">Freight</td>
+              <td className="py-2 pe-3 text-slate-500">{t("freight")}</td>
               {quotes.map((q) => (
                 <td key={q.id} className="px-3 py-2 font-mono">
                   {formatAmount(q.shippingCents, asCurrency(q.currency))}
-                  {q.lines.some((l) => l.awarded) && <span className="block font-sans text-xs text-slate-500">Already charged</span>}
+                  {q.lines.some((l) => l.awarded) && <span className="block font-sans text-xs text-slate-500">{t("alreadyCharged")}</span>}
                 </td>
               ))}
             </tr>
             <tr>
-              <td className="py-2 pe-3 font-bold text-slate-900">Total incl. freight</td>
+              <td className="py-2 pe-3 font-bold text-slate-900">{t("totalInclFreight")}</td>
               {quotes.map((q) => (
                 <td key={q.id} className="px-3 py-2 font-mono font-bold">
                   {formatAmount(q.totalCents, asCurrency(q.currency))}
@@ -170,13 +173,13 @@ export default function CompareMatrix({
       <div className="card flex flex-wrap items-center justify-between gap-4">
         <div className="text-sm">
           <div className="font-bold">
-            {picks.length} line{picks.length === 1 ? "" : "s"} from {pickedQuotes.length} supplier{pickedQuotes.length === 1 ? "" : "s"}
+            {t("summary", { lines: picks.length, suppliers: pickedQuotes.length })}
           </div>
           <div className="text-slate-600">
-            {formatAmount(goods, one)} goods + {formatAmount(freight, one)} freight{currencies.length > 1 && " (indicative CAD; converted at today's rate when you place it)"}
+            {t("goodsFreight", { goods: formatAmount(goods, one), freight: formatAmount(freight, one) })}{currencies.length > 1 && ` ${t("indicative")}`}
           </div>
           {split.length > 0 && (
-            <p className="mt-1 font-semibold text-amber-700">{split.map((q) => q.label).join(", ")} quoted all or nothing: pick every line of that quote, or none.</p>
+            <p className="mt-1 font-semibold text-amber-700">{t("allOrNothingWarn", { labels: split.map((q) => q.label).join(", ") })}</p>
           )}
           {blockedReason && <p className="mt-1 text-slate-500">{blockedReason}</p>}
         </div>
@@ -185,12 +188,12 @@ export default function CompareMatrix({
             <AwardButton
               requestId={requestId}
               lineIds={picks.map((p) => p.l.id)}
-              label={`${picks.length} line${picks.length === 1 ? "" : "s"}`}
+              label={t("selectedLines", { n: picks.length })}
               goodsCents={goods}
               freightCents={freight}
               currency={one}
               defaults={shipDefaults}
-              buttonLabel="Award selected"
+              buttonLabel={t("awardSelected")}
               disabled={picks.length === 0 || split.length > 0}
             />
           </div>

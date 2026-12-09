@@ -4,8 +4,10 @@ import { redirect } from "next/navigation";
 import { getOrCreateCart } from "@/lib/cart";
 import CheckoutForm, { type CurrencyOption } from "./CheckoutForm";
 import { orderCurrencies, quoteCart } from "@/lib/order-pricing";
-import { actingOrg, AWAITING_BUYER_APPROVAL, hasScope } from "@/lib/org";
+import { actingOrg, hasScope } from "@/lib/org";
 import { listAddresses } from "@/lib/org-addresses";
+import { getT } from "@/lib/i18n/server";
+import { cart as cartMsgs } from "@/lib/i18n/messages/cart";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +15,7 @@ export default async function CheckoutPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login?callbackUrl=/checkout");
   const me = session.user as any;
+  const t = getT(cartMsgs);
   const cart = await getOrCreateCart(me.id);
   if (cart.items.length === 0) redirect("/cart");
 
@@ -32,14 +35,14 @@ export default async function CheckoutPage() {
     me.role === "ADMIN"
       ? null
       : !hasScope(org, "BUY")
-        ? `Your role in ${org.name} does not include buying. Ask an owner or admin for the Buy permission.`
+        ? t("noBuyScope", { org: org.name })
         : !org.buyerApproved
-          ? AWAITING_BUYER_APPROVAL
+          ? t("awaitingApproval")
           : null;
   if (blocked) {
     return (
       <div>
-        <h1 className="mb-6 text-3xl font-black tracking-tight">Checkout</h1>
+        <h1 className="mb-6 text-3xl font-black tracking-tight">{t("checkout")}</h1>
         <p role="status" className="rounded border border-amber-300 bg-amber-50 px-4 py-3 text-amber-900">{blocked}</p>
       </div>
     );
@@ -55,7 +58,7 @@ export default async function CheckoutPage() {
 
   return (
     <div>
-      <h1 className="mb-6 text-3xl font-black tracking-tight">Checkout</h1>
+      <h1 className="mb-6 text-3xl font-black tracking-tight">{t("checkout")}</h1>
       <CheckoutForm defaultName={me.name} items={items} options={options} addresses={addresses} />
     </div>
   );

@@ -5,7 +5,10 @@ import Link from "next/link";
 import { errorMessage, mutate } from "@/lib/api";
 import { formatCents } from "@/lib/money";
 import { asCurrency, type Currency } from "@/lib/currency";
-import { conditionLabel } from "@/lib/parts";
+import { useLocale, useT } from "@/lib/i18n/client";
+import { common } from "@/lib/i18n/messages/common";
+import { bomWizard } from "@/lib/i18n/messages/requests-form";
+import { enumLabel } from "../../format";
 import type { BomMatch } from "@/lib/sourcing";
 
 type Line = {
@@ -35,13 +38,16 @@ export default function BomWizard({
   defaults: { shipCity: string; shipRegion: string };
 }) {
   const router = useRouter();
+  const locale = useLocale();
+  const t = useT(bomWizard);
+  const tc = useT(common);
   const [text, setText] = useState("");
   const [lines, setLines] = useState<Line[] | null>(null);
   const [choices, setChoices] = useState<Choice[]>([]);
   const [warning, setWarning] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const [title, setTitle] = useState("Parts list");
+  const [title, setTitle] = useState(() => t("defaultTitle"));
   const [shipCity, setShipCity] = useState(defaults.shipCity);
   const [shipRegion, setShipRegion] = useState(defaults.shipRegion);
   const [days, setDays] = useState("7");
@@ -61,7 +67,7 @@ export default function BomWizard({
     try {
       loaded(await mutate("/api/requests/bom/parse", { body: { text } }));
     } catch (e) {
-      setErr(errorMessage(e, "Could not read the list"));
+      setErr(errorMessage(e, t("readError")));
     } finally {
       setBusy(false);
     }
@@ -75,10 +81,10 @@ export default function BomWizard({
       fd.append("file", file);
       const res = await fetch("/api/requests/bom/parse", { method: "POST", body: fd });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(d.error || "Could not read the file");
+      if (!res.ok) throw new Error(d.error || t("fileError"));
       loaded(d);
     } catch (e) {
-      setErr(errorMessage(e, "Could not read the file"));
+      setErr(errorMessage(e, t("fileError")));
     } finally {
       setBusy(false);
     }
@@ -136,7 +142,7 @@ export default function BomWizard({
       router.push(r.request ? `/requests/${r.request.id}` : "/cart");
       router.refresh();
     } catch (e) {
-      setErr(errorMessage(e, "Could not send"));
+      setErr(errorMessage(e, t("sendError")));
       setBusy(false);
     }
   }
@@ -146,8 +152,9 @@ export default function BomWizard({
       <div className="mt-6 grid max-w-3xl gap-4">
         <form onSubmit={matchText} className="card space-y-3">
           <label className="block">
-            <span className="label">Paste lines</span>
+            <span className="label">{t("pasteLines")}</span>
             <textarea
+              dir="ltr"
               className="input font-mono text-sm"
               rows={10}
               value={text}
@@ -155,11 +162,11 @@ export default function BomWizard({
               placeholder={"4,075,177\t10\tLincoln\tContact tip 0.035\n169-728\t4\tMiller\tNozzle"}
             />
           </label>
-          <p className="text-xs text-slate-500">Part number, quantity, brand, description. Tabs (from Excel), commas or semicolons. Up to 200 lines.</p>
+          <p className="text-xs text-slate-500">{t("pasteHint")}</p>
           <div className="flex flex-wrap items-center gap-3">
-            <button className="btn-primary" disabled={busy || !text.trim()}>{busy ? "Checking…" : "Check against stock"}</button>
+            <button className="btn-primary" disabled={busy || !text.trim()}>{busy ? t("checking") : t("check")}</button>
             <label className="btn-secondary cursor-pointer">
-              Upload .xlsx or .csv
+              {t("upload")}
               <input type="file" accept=".xlsx,.csv,text/csv" className="sr-only" onChange={(e) => e.target.files?.[0] && matchFile(e.target.files[0])} />
             </label>
           </div>
@@ -176,20 +183,20 @@ export default function BomWizard({
         <button type="button" className="btn-secondary text-sm" onClick={() => setAll((l) => {
           const m = l.matches.find((x) => x.stock >= l.quantity);
           return m ? `BUY:${m.productId}` : "";
-        })}>Buy everything in stock</button>
-        <button type="button" className="btn-secondary text-sm" onClick={() => setAll(() => "ASK_ALL")}>Ask everyone for all</button>
-        <button type="button" className="text-slate-600 underline" onClick={() => { setLines(null); setChoices([]); }}>Start over</button>
+        })}>{t("buyAllInStock")}</button>
+        <button type="button" className="btn-secondary text-sm" onClick={() => setAll(() => "ASK_ALL")}>{t("askAll")}</button>
+        <button type="button" className="text-slate-600 underline" onClick={() => { setLines(null); setChoices([]); }}>{t("startOver")}</button>
       </div>
 
       <div className="overflow-x-auto rounded-sm border border-slate-200 bg-white">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-start text-xs uppercase tracking-wider text-slate-500">
             <tr>
-              <th className="px-3 py-2">Line</th>
-              <th className="px-3 py-2">Part</th>
-              <th className="px-3 py-2 text-end">Qty</th>
-              <th className="px-3 py-2">On HubWeld</th>
-              <th className="px-3 py-2">Do</th>
+              <th className="px-3 py-2">{t("colLine")}</th>
+              <th className="px-3 py-2">{t("colPart")}</th>
+              <th className="px-3 py-2 text-end">{t("colQty")}</th>
+              <th className="px-3 py-2">{t("colOnHubweld")}</th>
+              <th className="px-3 py-2">{t("colDo")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -204,24 +211,24 @@ export default function BomWizard({
                 <td className="px-3 py-2 text-end font-mono">{l.quantity || "—"}</td>
                 <td className="px-3 py-2">
                   {l.matches.length === 0 ? (
-                    <span className="text-slate-400">{l.error ? "" : "No match"}</span>
+                    <span className="text-slate-400">{l.error ? "" : t("noMatch")}</span>
                   ) : (
                     <ul className="space-y-1">
                       {l.matches.slice(0, 4).map((m) => (
                         <li key={m.productId} className="text-xs">
                           <Link href={`/shop/p/${m.slug}`} target="_blank" className="font-semibold text-slate-900 hover:underline">{m.supplier}</Link>
-                          {" · "}{conditionLabel(m.condition)}
-                          {" · "}<span className={m.stock >= l.quantity ? "text-green-700" : "text-slate-500"}>{m.stock} in stock</span>
+                          {" · "}{enumLabel("cond", m.condition, locale)}
+                          {" · "}<span className={m.stock >= l.quantity ? "text-green-700" : "text-slate-500"}>{t("inStock", { n: m.stock })}</span>
                           {" · "}{formatCents(m.priceCents, currency, asCurrency(m.currency))}
                         </li>
                       ))}
-                      {l.matches.length > 4 && <li className="text-xs text-slate-400">+ {l.matches.length - 4} more</li>}
+                      {l.matches.length > 4 && <li className="text-xs text-slate-400">{t("more", { n: l.matches.length - 4 })}</li>}
                     </ul>
                   )}
                 </td>
                 <td className="px-3 py-2">
                   <select
-                    aria-label={`Action for line ${l.row}`}
+                    aria-label={t("actionFor", { row: l.row })}
                     className="input min-w-[14rem] py-1 text-sm"
                     value={choices[i]}
                     disabled={!!l.error}
@@ -229,12 +236,12 @@ export default function BomWizard({
                   >
                     {l.matches.filter((m) => m.stock >= l.quantity).map((m) => (
                       <option key={m.productId} value={`BUY:${m.productId}`}>
-                        Buy now from {m.supplier} · {formatCents(m.priceCents * l.quantity, currency, asCurrency(m.currency))}
+                        {t("buyNowFrom", { supplier: m.supplier, price: formatCents(m.priceCents * l.quantity, currency, asCurrency(m.currency)) })}
                       </option>
                     ))}
-                    {l.matches.length > 0 && <option value="ASK_MATCHED">Ask the {l.matches.length === 1 ? "matched supplier" : `${new Set(l.matches.map((m) => m.orgId)).size} matched suppliers`}</option>}
-                    <option value="ASK_ALL">Ask every supplier</option>
-                    <option value="SKIP">Skip</option>
+                    {l.matches.length > 0 && <option value="ASK_MATCHED">{l.matches.length === 1 ? t("askMatchedOne") : t("askMatchedMany", { n: new Set(l.matches.map((m) => m.orgId)).size })}</option>}
+                    <option value="ASK_ALL">{t("askEvery")}</option>
+                    <option value="SKIP">{t("skip")}</option>
                   </select>
                 </td>
               </tr>
@@ -242,61 +249,61 @@ export default function BomWizard({
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-slate-500">Prices in {currency} are indicative; the cart and checkout show what you pay.</p>
+      <p className="text-xs text-slate-500">{t("pricesIndicative", { currency })}</p>
 
       {asking && (
         <fieldset className="card grid gap-4 sm:grid-cols-2">
-          <legend className="px-1 font-bold">The request for quotes</legend>
+          <legend className="px-1 font-bold">{t("rfqLegend")}</legend>
           <label className="sm:col-span-2">
-            <span className="label">Title</span>
+            <span className="label">{t("title")}</span>
             <input className="input" required minLength={4} maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} />
           </label>
           <label>
-            <span className="label">Ship to city</span>
+            <span className="label">{t("shipCity")}</span>
             <input className="input" required maxLength={120} value={shipCity} onChange={(e) => setShipCity(e.target.value)} />
           </label>
           <label>
-            <span className="label">Province or state</span>
+            <span className="label">{t("region")}</span>
             <input className="input" maxLength={60} value={shipRegion} onChange={(e) => setShipRegion(e.target.value)} placeholder="ON" />
           </label>
           <label>
-            <span className="label">Take quotes for</span>
+            <span className="label">{t("takeQuotesFor")}</span>
             <select className="input" value={days} onChange={(e) => setDays(e.target.value)}>
-              <option value="2">2 days</option>
-              <option value="3">3 days</option>
-              <option value="7">7 days</option>
-              <option value="14">14 days</option>
+              {[2, 3, 7, 14].map((d) => (
+                <option key={d} value={d}>{t("daysN", { n: d })}</option>
+              ))}
             </select>
           </label>
           {summary.matched > 0 && (
             <label>
-              <span className="label">Other suppliers may quote</span>
+              <span className="label">{t("othersMayQuote")}</span>
               <select className="input" value={openToAll} onChange={(e) => setOpenToAll(e.target.value as typeof openToAll)}>
-                <option value="24H">After 24 hours</option>
-                <option value="NOW">Right away</option>
-                {summary.all === 0 && <option value="NEVER">Never: only the matched suppliers</option>}
+                <option value="24H">{t("after24")}</option>
+                <option value="NOW">{t("rightAway")}</option>
+                {summary.all === 0 && <option value="NEVER">{t("never")}</option>}
               </select>
             </label>
           )}
           <label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-2">
-            <input type="checkbox" checked={usedOk} onChange={(e) => setUsedOk(e.target.checked)} /> Refurbished or used parts are acceptable
+            <input type="checkbox" checked={usedOk} onChange={(e) => setUsedOk(e.target.checked)} /> {t("usedOk")}
           </label>
         </fieldset>
       )}
 
       <div className="card flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-slate-700">
-          {summary.buy > 0 && <><strong>{summary.buy}</strong> to the cart. </>}
+          {summary.buy > 0 && <>{t("toCart", { n: summary.buy })} </>}
           {asking && (
             <>
-              <strong>{summary.matched + summary.all}</strong> in one request
-              {summary.matched > 0 ? `, sent first to ${summary.suppliers} matched supplier${summary.suppliers === 1 ? "" : "s"}` : ", open to every verified supplier"}.{" "}
+              {summary.matched > 0
+                ? t("inRequestMatched", { n: summary.matched + summary.all, s: summary.suppliers })
+                : t("inRequestAll", { n: summary.matched + summary.all })}{" "}
             </>
           )}
-          {summary.skip > 0 && <span className="text-slate-500">{summary.skip} skipped.</span>}
+          {summary.skip > 0 && <span className="text-slate-500">{t("skipped", { n: summary.skip })}</span>}
         </p>
         <button className="btn-primary" disabled={busy || !canOrder || summary.buy + summary.matched + summary.all === 0}>
-          {busy ? "Sending…" : asking ? "Send request" : "Add to cart"}
+          {busy ? tc("sending") : asking ? t("sendRequest") : t("addToCart")}
         </button>
       </div>
       {err && <p role="alert" className="text-sm text-brand">{err}</p>}
