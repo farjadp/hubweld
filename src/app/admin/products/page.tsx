@@ -1,7 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { contains } from "@/lib/search";
+import { productPartMatch, productTextMatch } from "@/lib/search";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { formatCents } from "@/lib/money";
@@ -20,7 +20,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
   const products = await prisma.product.findMany({
     where: {
       AND: [
-        q ? { OR: [{ name: contains(q) }, { sku: contains(q) }, { brand: contains(q) }] } : {},
+        q ? { OR: [productTextMatch(q), ...(productPartMatch(q) ? [productPartMatch(q)!] : [])] } : {},
         status && ["DRAFT", "ACTIVE", "ARCHIVED"].includes(status) ? { status: status as any } : {},
       ],
     },
@@ -39,7 +39,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
         <Link href="/admin/products/new" className="btn-primary shrink-0">+ New Product</Link>
       </div>
       <form className="card mb-4 flex flex-wrap items-end gap-3">
-        <div className="flex-1 min-w-[200px]"><label className="label">Search</label><input className="input" name="q" defaultValue={q} placeholder="Name, SKU, brand" /></div>
+        <div className="flex-1 min-w-[200px]"><label className="label">Search</label><input className="input" name="q" defaultValue={q} placeholder="Name, SKU, brand, part number" /></div>
         <div><label className="label">Status</label>
           <select name="status" defaultValue={status || ""} className="input">
             <option value="">All</option>
