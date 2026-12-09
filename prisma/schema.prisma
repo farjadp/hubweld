@@ -140,6 +140,15 @@ model SupplierProfile {
   description String   @default("")
   website     String   @default("")
   logoUrl     String   @default("")
+  /// Rich profile (shown on /suppliers/[id]). Lists are comma-separated.
+  companyType    String  @default("") // MANUFACTURER | DISTRIBUTOR | DEALER | BROKER | REPAIR
+  brands         String  @default("")
+  markets        String  @default("")
+  certifications String  @default("") // ISO 9001, CWB, …
+  yearFounded    Int?
+  employees      String  @default("") // 1-10 | 11-50 | 51-200 | 201-1000 | 1000+
+  linkedinUrl    String  @default("")
+  youtubeUrl     String  @default("")
   approved    Boolean  @default(false)
   organizationId String? @unique
   organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)

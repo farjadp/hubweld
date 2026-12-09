@@ -51,6 +51,15 @@ export default async function AccountPage() {
                 businessName: user.supplierProfile.businessName,
                 description: user.supplierProfile.description,
                 website: user.supplierProfile.website,
+                id: user.supplierProfile.id,
+                companyType: user.supplierProfile.companyType,
+                brands: user.supplierProfile.brands,
+                markets: user.supplierProfile.markets,
+                certifications: user.supplierProfile.certifications,
+                yearFounded: user.supplierProfile.yearFounded,
+                employees: user.supplierProfile.employees,
+                linkedinUrl: user.supplierProfile.linkedinUrl,
+                youtubeUrl: user.supplierProfile.youtubeUrl,
               }
             : null
         }

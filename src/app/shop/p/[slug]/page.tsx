@@ -122,7 +122,13 @@ export default async function ProductPage({ params }: { params: { slug: string }
 
           <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-100 p-4 text-sm">
             <div className="text-slate-600">Sold by</div>
-            <div className="mt-1 font-bold">{p.supplier.supplierProfile?.businessName || p.supplier.name}</div>
+            <div className="mt-1 font-bold">
+              {p.supplier.supplierProfile?.approved ? (
+                <Link href={`/suppliers/${p.supplier.supplierProfile.id}`} className="hover:underline">{p.supplier.supplierProfile.businessName || p.supplier.name}</Link>
+              ) : (
+                p.supplier.supplierProfile?.businessName || p.supplier.name
+              )}
+            </div>
             {p.supplier.supplierProfile?.approved && <span className="badge mt-1 border border-emerald-600/30 bg-emerald-600/10 text-emerald-700">Verified Supplier</span>}
             {p.supplier.supplierProfile?.description && <p className="mt-2 text-slate-700">{p.supplier.supplierProfile.description}</p>}
           </div>

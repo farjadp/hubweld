@@ -2,6 +2,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { mutate, errorMessage } from "@/lib/api";
+import { COMPANY_TYPES, COMPANY_TYPE_LABEL, EMPLOYEE_BUCKETS } from "@/lib/supplier-profile";
+
+export type RichProfile = {
+  companyType: string; brands: string; markets: string; certifications: string;
+  yearFounded: number | null; employees: string; linkedinUrl: string; youtubeUrl: string;
+};
 
 type Props = {
   role: string;
@@ -9,7 +15,7 @@ type Props = {
   name: string;
   city: string;
   phone: string;
-  supplier?: { businessName: string; description: string; website: string } | null;
+  supplier?: ({ businessName: string; description: string; website: string; id?: string } & Partial<RichProfile>) | null;
 };
 
 export default function AccountForm({ role, email, name, city, phone, supplier }: Props) {
@@ -21,6 +27,14 @@ export default function AccountForm({ role, email, name, city, phone, supplier }
     businessName: supplier?.businessName ?? "",
     description: supplier?.description ?? "",
     website: supplier?.website ?? "",
+    companyType: supplier?.companyType ?? "",
+    brands: supplier?.brands ?? "",
+    markets: supplier?.markets ?? "",
+    certifications: supplier?.certifications ?? "",
+    yearFounded: supplier?.yearFounded ? String(supplier.yearFounded) : "",
+    employees: supplier?.employees ?? "",
+    linkedinUrl: supplier?.linkedinUrl ?? "",
+    youtubeUrl: supplier?.youtubeUrl ?? "",
   });
   const [pw, setPw] = useState({ currentPassword: "", newPassword: "", confirm: "" });
   const [busy, setBusy] = useState(false);
@@ -48,7 +62,21 @@ export default function AccountForm({ role, email, name, city, phone, supplier }
           city: form.city,
           phone: form.phone,
           ...(role === "SUPPLIER"
-            ? { businessName: form.businessName, description: form.description, website: form.website }
+            ? {
+                businessName: form.businessName,
+                description: form.description,
+                website: form.website,
+                profile: {
+                  companyType: form.companyType,
+                  brands: form.brands,
+                  markets: form.markets,
+                  certifications: form.certifications,
+                  yearFounded: form.yearFounded ? Number(form.yearFounded) : null,
+                  employees: form.employees,
+                  linkedinUrl: form.linkedinUrl,
+                  youtubeUrl: form.youtubeUrl,
+                },
+              }
             : {}),
           ...(pw.newPassword
             ? { currentPassword: pw.currentPassword, newPassword: pw.newPassword }
@@ -109,8 +137,51 @@ export default function AccountForm({ role, email, name, city, phone, supplier }
             <label className="label">Website</label>
             <input className="input" value={form.website} onChange={(e) => set("website", e.target.value)} placeholder="https://" />
           </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="sp-type">Company type</label>
+              <select id="sp-type" className="input" value={form.companyType} onChange={(e) => set("companyType", e.target.value)}>
+                <option value="">Not set</option>
+                {COMPANY_TYPES.map((t) => <option key={t} value={t}>{COMPANY_TYPE_LABEL[t]}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="sp-emp">Employees</label>
+              <select id="sp-emp" className="input" value={form.employees} onChange={(e) => set("employees", e.target.value)}>
+                <option value="">Not set</option>
+                {EMPLOYEE_BUCKETS.map((b) => <option key={b} value={b}>{b}</option>)}
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="label" htmlFor="sp-brands">Brands you carry (comma-separated)</label>
+              <input id="sp-brands" className="input" value={form.brands} onChange={(e) => set("brands", e.target.value)} placeholder="Lincoln Electric, Miller, ESAB" />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="label" htmlFor="sp-markets">Markets you ship to</label>
+              <input id="sp-markets" className="input" value={form.markets} onChange={(e) => set("markets", e.target.value)} placeholder="Ontario, Quebec, US Midwest" />
+            </div>
+            <div>
+              <label className="label" htmlFor="sp-certs">Certifications</label>
+              <input id="sp-certs" className="input" value={form.certifications} onChange={(e) => set("certifications", e.target.value)} placeholder="ISO 9001, CWB" />
+            </div>
+            <div>
+              <label className="label" htmlFor="sp-year">Year founded</label>
+              <input id="sp-year" className="input" type="number" min={1800} max={new Date().getFullYear()} value={form.yearFounded} onChange={(e) => set("yearFounded", e.target.value)} />
+            </div>
+            <div>
+              <label className="label" htmlFor="sp-li">LinkedIn page</label>
+              <input id="sp-li" className="input" value={form.linkedinUrl} onChange={(e) => set("linkedinUrl", e.target.value)} placeholder="https://www.linkedin.com/company/…" />
+            </div>
+            <div>
+              <label className="label" htmlFor="sp-yt">YouTube channel</label>
+              <input id="sp-yt" className="input" value={form.youtubeUrl} onChange={(e) => set("youtubeUrl", e.target.value)} placeholder="https://www.youtube.com/@…" />
+            </div>
+          </div>
           <p className="text-xs text-slate-500">
             The Verified badge is granted by an admin and is not changed here.
+            {supplier?.id && (
+              <> <a className="font-semibold text-brand hover:underline" href={`/suppliers/${supplier.id}`}>See your public profile →</a></>
+            )}
           </p>
         </div>
       )}
