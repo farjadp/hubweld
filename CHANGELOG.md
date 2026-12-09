@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.1] - 2026-12-08
+
+### Fixed
+- **Production build**: `package-lock.json` was generated with npm 11 and failed `npm ci` under npm 10 (Node 20, used by the Dockerfile) with `Missing: @floating-ui/dom@1.8.0`, so the v0.2.0 deploy never built. The lockfile is regenerated with npm 10.
+
 ## [0.2.0] - 2026-12-08
 
 ### Added
