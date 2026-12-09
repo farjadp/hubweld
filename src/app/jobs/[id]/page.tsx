@@ -22,7 +22,8 @@ const STATUS_STYLES: Record<string, string> = {
   CANCELLED:   "border-red-900/30 bg-red-900/10 text-red-500",
 };
 
-export default async function JobDetailPage({ params }: { params: { id: string } }) {
+export default async function JobDetailPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const session = await getServerSession(authOptions);
   const job = await prisma.job.findUnique({
     where: { id: params.id },

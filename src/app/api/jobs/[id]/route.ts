@@ -12,7 +12,8 @@ export const dynamic = "force-dynamic";
  * Visibility and the `viewer` flags follow the /jobs/[id] page exactly, so the
  * app never offers an action the API would then refuse.
  */
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   const job = await prisma.job.findUnique({
     where: { id: params.id },

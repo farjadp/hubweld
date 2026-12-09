@@ -9,7 +9,8 @@ import AdminProductRow from "./AdminProductRow";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminProductsPage({ searchParams }: { searchParams: { q?: string; status?: string } }) {
+export default async function AdminProductsPage(props: { searchParams: Promise<{ q?: string; status?: string }> }) {
+  const searchParams = await props.searchParams;
   const session = await getServerSession(authOptions);
   const me = session?.user as any;
   if (!me) redirect("/login?callbackUrl=/admin/products");

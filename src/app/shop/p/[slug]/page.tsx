@@ -8,7 +8,8 @@ import AddToCartButton from "./AddToCartButton";
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata({ params }: { params: { slug: string } }) {
+export async function generateMetadata(props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   const p = await prisma.product.findUnique({ where: { slug: params.slug } });
   if (!p) return { title: "Product" };
   return {
@@ -18,8 +19,9 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   };
 }
 
-export default async function ProductPage({ params }: { params: { slug: string } }) {
-  const currency = getDisplayCurrency();
+export default async function ProductPage(props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
+  const currency = await getDisplayCurrency();
   const p = await prisma.product.findUnique({
     where: { slug: params.slug },
     include: { supplier: { include: { supplierProfile: true } }, category: { include: { parent: true } } },

@@ -13,7 +13,7 @@ const schema = z.object({
   businessName: z.string().optional(),
   // The Terms forbid objectionable content and abuse; the stores require users
   // to agree to them before they can post anything.
-  acceptTerms: z.literal(true, { errorMap: () => ({ message: "Agree to the Terms of Service to create an account." }) }),
+  acceptTerms: z.literal(true, { error: "Agree to the Terms of Service to create an account." }),
 });
 
 export async function POST(req: Request) {

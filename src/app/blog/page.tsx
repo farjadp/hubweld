@@ -18,7 +18,8 @@ export const metadata: Metadata = {
 
 const TAKE = 12;
 
-export default async function BlogPage({ searchParams }: { searchParams: { page?: string; cat?: string; tag?: string } }) {
+export default async function BlogPage(props: { searchParams: Promise<{ page?: string; cat?: string; tag?: string }> }) {
+  const searchParams = await props.searchParams;
   const page = Math.max(1, parseInt(searchParams.page ?? "1"));
   const skip = (page - 1) * TAKE;
 

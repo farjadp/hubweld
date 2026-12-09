@@ -26,7 +26,7 @@ export type CurrentUser = {
  * to the cookie: a client that sent a token meant to be that user.
  */
 export async function getCurrentUser(): Promise<CurrentUser | null> {
-  const auth = headers().get("authorization");
+  const auth = (await headers()).get("authorization");
   if (auth?.toLowerCase().startsWith("bearer ")) {
     return userFromBearer(auth.slice(7).trim());
   }

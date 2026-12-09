@@ -8,7 +8,8 @@ import type { WelderDetail } from "@/lib/api-types";
 export const dynamic = "force-dynamic";
 
 /** A welder's public profile with their latest reviews (as on /welders/[id]). */
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const welder = await prisma.user.findFirst({
     where: { id: params.id, role: "WELDER", banned: false },
     include: {

@@ -53,7 +53,7 @@ const updateInput = z.discriminatedUnion("type", [
 ]);
 
 function badRequest(e: z.ZodError) {
-  return NextResponse.json({ error: e.errors[0]?.message ?? "Invalid input" }, { status: 400 });
+  return NextResponse.json({ error: e.issues[0]?.message ?? "Invalid input" }, { status: 400 });
 }
 
 export async function GET() {

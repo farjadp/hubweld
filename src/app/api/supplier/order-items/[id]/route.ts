@@ -9,7 +9,8 @@ import { syncPayouts } from "@/lib/payouts";
 
 const schema = z.object({ status: z.enum(["PENDING", "FULFILLED", "CANCELLED"]) });
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   const parsed = schema.safeParse(await req.json());

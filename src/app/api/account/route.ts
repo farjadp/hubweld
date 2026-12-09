@@ -37,7 +37,7 @@ export async function PATCH(req: Request) {
 
   const parsed = schema.safeParse(await req.json());
   if (!parsed.success) {
-    const first = parsed.error.errors[0];
+    const first = parsed.error.issues[0];
     return NextResponse.json({ error: first?.message ?? "Invalid input" }, { status: 400 });
   }
   const d = parsed.data;
@@ -105,7 +105,7 @@ export async function DELETE(req: Request) {
   }
 
   const parsed = deleteSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.errors[0]?.message ?? "Invalid input" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
 
   const user = await prisma.user.findUnique({ where: { id: me.id }, include: { welderProfile: true } });
   if (!user) return NextResponse.json({ error: "Account not found" }, { status: 404 });

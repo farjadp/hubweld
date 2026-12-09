@@ -16,8 +16,9 @@ export const metadata = {
   description: "B2B marketplace for welding equipment, consumables, safety gear, and shop supplies from verified suppliers.",
 };
 
-export default async function ShopPage({ searchParams }: { searchParams: { q?: string; page?: string } }) {
-  const currency = getDisplayCurrency();
+export default async function ShopPage(props: { searchParams: Promise<{ q?: string; page?: string }> }) {
+  const searchParams = await props.searchParams;
+  const currency = await getDisplayCurrency();
   const q = searchParams.q?.trim() || "";
 
   const where = {

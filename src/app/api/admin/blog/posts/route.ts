@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
   // constraint error instead of a message the editor could show.
   const parsed = postInput.safeParse(await req.json());
   if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.errors[0]?.message ?? "Invalid input" }, { status: 400 });
+    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
   const d = parsed.data;
 

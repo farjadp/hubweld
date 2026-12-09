@@ -10,7 +10,8 @@ import { PAYMENT_METHOD_LABEL, type PaymentMethod } from "@/lib/invoices";
 
 export const dynamic = "force-dynamic";
 
-export default async function OrderDetailPage({ params, searchParams }: { params: { id: string }; searchParams: { success?: string } }) {
+export default async function OrderDetailPage(props: { params: Promise<{ id: string }>; searchParams: Promise<{ success?: string }> }) {
+  const [params, searchParams] = await Promise.all([props.params, props.searchParams]);
   const session = await getServerSession(authOptions);
   if (!session) redirect(`/login?callbackUrl=/orders/${params.id}`);
   const me = session.user as any;

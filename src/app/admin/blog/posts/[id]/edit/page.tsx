@@ -9,7 +9,8 @@ import DeletePostButton from "./DeletePostButton";
 
 export const dynamic = "force-dynamic";
 
-export default async function EditPostPage({ params }: { params: { id: string } }) {
+export default async function EditPostPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const session = await getServerSession(authOptions);
   const me = session?.user as any;
   if (!me || me.role !== "ADMIN") redirect("/dashboard");

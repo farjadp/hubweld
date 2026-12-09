@@ -10,7 +10,8 @@ import { syncPayouts } from "@/lib/payouts";
  * their items fulfilled and nothing ever reached COMPLETED, so neither side
  * had a record of the transaction being finished.
  */
-export async function POST(_req: Request, { params }: { params: { id: string } }) {
+export async function POST(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
 

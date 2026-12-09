@@ -5,7 +5,8 @@ import { prisma } from "@/lib/prisma";
 
 const patchSchema = z.object({ quantity: z.number().int().min(1).max(999) });
 
-export async function PATCH(req: Request, { params }: { params: { itemId: string } }) {
+export async function PATCH(req: Request, props: { params: Promise<{ itemId: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   const item = await prisma.cartItem.findUnique({ where: { id: params.itemId }, include: { cart: true } });
@@ -16,7 +17,8 @@ export async function PATCH(req: Request, { params }: { params: { itemId: string
   return NextResponse.json({ ok: true });
 }
 
-export async function DELETE(_req: Request, { params }: { params: { itemId: string } }) {
+export async function DELETE(_req: Request, props: { params: Promise<{ itemId: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   const item = await prisma.cartItem.findUnique({ where: { id: params.itemId }, include: { cart: true } });
