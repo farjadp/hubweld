@@ -1,8 +1,8 @@
 name: Hourly jobs
 
 # Time-based work the app cannot trigger itself. Each endpoint is idempotent,
-# so a skipped or doubled run is harmless. Later: close-auctions
-# (docs/specs/surplus-auction.md). fx-rates stores at most one set of rates
+# so a skipped or doubled run is harmless. close-auctions runs every 10
+# minutes from auction-cron.yml. fx-rates stores at most one set of rates
 # a day (docs/specs/multi-currency.md §4).
 on:
   schedule:

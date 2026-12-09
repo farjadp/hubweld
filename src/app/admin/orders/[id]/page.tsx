@@ -158,8 +158,14 @@ export default async function AdminOrderPage({ params }: { params: { id: string 
         <aside className="card h-fit space-y-2 p-5 text-sm">
           <h3 className="mb-2 font-bold">Summary</h3>
           <Row label="Subtotal" value={formatCents(order.subtotalCents)} />
+          {order.buyerPremiumCents > 0 && (
+            <Row label={`Buyer's premium (${formatBps(order.buyerPremiumBps)})`} value={formatCents(order.buyerPremiumCents)} />
+          )}
           <Row label="Shipping" value={formatCents(order.shippingCents)} />
           <Row label="Tax" value={formatCents(order.taxCents)} />
+          {order.source === "AUCTION" && !order.buyerConfirmedAt && order.status === "PENDING" && (
+            <p className="rounded-sm bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-900">Awaiting buyer details</p>
+          )}
           <div className="my-2 h-px bg-slate-100" />
           <Row label="Total" value={formatCents(order.totalCents)} bold />
           <div className="mt-4 text-xs text-slate-600">

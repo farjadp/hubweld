@@ -47,6 +47,8 @@ model User {
   payoutsRecorded SupplierPayout[] @relation("PayoutRecorder")
   requests      Request[] @relation("BuyerRequests")
   quotes        Quote[]   @relation("SupplierQuotes")
+  auctions      Auction[]    @relation("SellerAuctions")
+  auctionBids   AuctionBid[] @relation("AuctionBids")
   memberships   Membership[]
   importBatches     ImportBatch[]
 }
@@ -713,6 +715,8 @@ model Organization {
   requests           Request[]        @relation("BuyerOrgRequests")
   quotes             Quote[]          @relation("SupplierOrgQuotes")
   requestInvites     RequestInvite[]  @relation("RequestInvites")
+  auctions           Auction[]        @relation("SellerOrgAuctions")
+  auctionBids        AuctionBid[]     @relation("BidderOrgAuctionBids")
   importBatches      ImportBatch[]
 }
 
@@ -806,4 +810,83 @@ model AppSettingChange {
   createdAt   DateTime @default(now())
 
   @@index([key, createdAt])
+}
+
+// Surplus auction: sealed-bid stock lots (docs/specs/surplus-auction.md).
+model Auction {
+  id              String    @id @default(cuid())
+  sellerId        String
+  seller          User      @relation("SellerAuctions", fields: [sellerId], references: [id], onDelete: Cascade)
+  sellerOrgId     String
+  sellerOrg       Organization @relation("SellerOrgAuctions", fields: [sellerOrgId], references: [id], onDelete: Restrict)
+  title           String
+  description     String    @default("")
+  location        String                       // pickup city, e.g. "Hamilton, ON"
+  shipRegion      String    @default("")       // province code the lot ships from
+  shippingTerms   String    @default("PICKUP") // PICKUP | SELLER_SHIPS | BUYER_ARRANGES
+  photosJson      String    @default("[]")
+  stockFileUrl    String    @default("")
+  /// Lots are priced and bid in CAD in v1.
+  currency        String    @default("CAD")
+  openingBidCents Int                          // public minimum
+  reserveCents    Int?                         // hidden from bidders; null = none
+  opensAt         DateTime  @default(now())
+  closesAt        DateTime
+  awardDeadline   DateTime                     // closesAt + 5 days
+  status          String    @default("LIVE")   // LIVE | CLOSED | AWARDED | UNSOLD | CANCELLED
+  softCloseCount  Int       @default(0)        // extensions from late bids, max 6
+  extendedAt      DateTime?                    // the seller's one extension
+  cancelReason    String    @default("")
+  /// Set once reserved catalogue stock has gone back; makes the restore idempotent.
+  stockRestoredAt DateTime?
+  winningBidId    String?   @unique
+  orderId         String?   @unique
+  lastBidNoticeAt DateTime?
+  closeNoticeAt   DateTime?
+  reminder24At    DateTime?
+  reminder1At     DateTime?
+  deadlineNoticeAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  items           AuctionItem[]
+  bids            AuctionBid[]
+
+  @@index([status, closesAt])
+  @@index([sellerOrgId])
+}
+
+model AuctionItem {
+  id                  String  @id @default(cuid())
+  auctionId           String
+  auction             Auction @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+  description         String
+  manufacturer        String  @default("")
+  partNumber          String  @default("")
+  quantity            Int
+  condition           String  @default("NEW_SURPLUS") // NEW_SEALED | NEW_SURPLUS | NEW_OPEN_BOX | REFURBISHED | USED_TESTED | USED | FOR_PARTS
+  productionYear      Int?
+  estMarketValueCents Int?
+  /// When set, these units are reserved out of catalogue stock while the lot runs.
+  productId           String?
+  sortOrder           Int     @default(0)
+
+  @@index([auctionId])
+}
+
+model AuctionBid {
+  id          String   @id @default(cuid())
+  auctionId   String
+  auction     Auction  @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+  bidderId    String
+  bidder      User     @relation("AuctionBids", fields: [bidderId], references: [id], onDelete: Cascade)
+  bidderOrgId String
+  bidderOrg   Organization @relation("BidderOrgAuctionBids", fields: [bidderOrgId], references: [id], onDelete: Restrict)
+  amountCents Int      // whole lot, CAD, before premium, tax and shipping
+  note        String   @default("")
+  status      String   @default("ACTIVE") // ACTIVE | WITHDRAWN | WON | LOST
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([auctionId, bidderId])
+  @@index([bidderId])
 }

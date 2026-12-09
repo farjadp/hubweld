@@ -5,8 +5,10 @@ import { buysFor } from "@/lib/org";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { formatCents } from "@/lib/money";
+import { formatBps } from "@/lib/commission";
 import ConfirmReceiptButton from "./ConfirmReceiptButton";
 import CancelOrderButton from "./CancelOrderButton";
+import ConfirmDetailsForm from "./ConfirmDetailsForm";
 import { PAYMENT_METHOD_LABEL, type PaymentMethod } from "@/lib/invoices";
 
 export const dynamic = "force-dynamic";
@@ -51,6 +53,16 @@ export default async function OrderDetailPage({ params, searchParams }: { params
         <span className="badge bg-slate-100">{order.status}</span>
       </div>
 
+      {isBuyer && order.source === "AUCTION" && !order.buyerConfirmedAt && order.status === "PENDING" && (
+        <ConfirmDetailsForm
+          orderId={order.id}
+          initial={{
+            name: order.shipName, company: order.shipCompany, address: order.shipAddress === "To be confirmed" ? "" : order.shipAddress,
+            city: order.shipCity, region: order.shipRegion, postal: order.shipPostal, country: order.shipCountry, phone: order.shipPhone,
+          }}
+        />
+      )}
+
       <div className="mt-8 grid gap-6 md:grid-cols-[1fr_320px]">
         <ul className="grid gap-3">
           {order.items.map((it) => (
@@ -67,8 +79,14 @@ export default async function OrderDetailPage({ params, searchParams }: { params
         <aside className="card h-fit space-y-2 text-sm">
           <h3 className="mb-2 font-bold">Summary</h3>
           <Row label="Subtotal" value={formatCents(order.subtotalCents)} />
+          {order.buyerPremiumCents > 0 && (
+            <Row label={`Buyer's premium (${formatBps(order.buyerPremiumBps)})`} value={formatCents(order.buyerPremiumCents)} />
+          )}
           <Row label="Shipping" value={formatCents(order.shippingCents)} />
           <Row label="Tax" value={formatCents(order.taxCents)} />
+          {order.source === "AUCTION" && !order.buyerConfirmedAt && order.status === "PENDING" && (
+            <p className="rounded-sm bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-900">Awaiting buyer details</p>
+          )}
           <div className="my-2 h-px bg-slate-100" />
           <Row label="Total" value={formatCents(order.totalCents)} bold />
           <div className="mt-4 text-xs text-slate-600">
