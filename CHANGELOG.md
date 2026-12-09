@@ -2,7 +2,36 @@
 
 All notable changes to this project will be documented in this file.
 
-## [0.3.0] - 2026-12-08
+## [0.3.0] - 2026-12-09
+
+Release 1 of 2 for the web batch. v0.4.0 (migration B and the features built on
+it) must follow as a separate deploy after the organizations backfill; see
+`docs/releases/v0.3.0-v0.4.0-plan.md`.
+
+### Added
+- **Organizations, phases 1–2** (`docs/specs/organizations.md`): every account
+  gets a personal organization; companies with memberships (owner, admin,
+  member), scopes (buy, sell, finance), e-mail invitations, a team page and an
+  organization switcher (web `activeOrgId`, mobile `X-Org` header). Supplier
+  products, order lines, quotes and payouts, and buyer orders and requests,
+  now belong to an organization; every buyer with BUY sees the company's
+  orders. Existing records are adopted lazily on sign-in or by
+  `prisma/backfill-organizations.ts`.
+- **Admin organization queue** (`/admin/organizations`): approve or refuse a
+  company's application to buy or sell. Buyer approval is enforced only for
+  accounts created on or after `BUYER_APPROVAL_SINCE`; unset means nobody is
+  locked out.
+- Sign-up collects the company's country and tax number and e-mails ops when a
+  new company needs review.
+- Deleting an account leaves the companies it belonged to intact.
+- **CI** (`.github/workflows/ci.yml`): type check and tests on SQLite; every
+  migration applied to an empty PostgreSQL, drift check against
+  `schema.prod.prisma`, and the Docker `next build`, on every pull request.
+
+### Database
+- `20261209000000_organizations` (additive: new tables, nullable owner
+  columns, indexes) and `20261210000000_org_approval` (one nullable column).
+  Both run automatically on boot; no data is rewritten.
 
 ### Security
 - **Dependencies**: `npm audit --omit=dev` goes from 43 advisories on v0.1
@@ -31,7 +60,8 @@ All notable changes to this project will be documented in this file.
   and HSTS in production.
 
 ### Changed
-- Next 15 migration, including the v0.2.0 Request Board and payout code:
+- Next 15 migration, including the v0.2.0 Request Board, payout and
+  organizations code:
   `params`, `searchParams`, `cookies()` and `headers()` are awaited; zod 4 API
   (`.issues`, `error`, `.prefault()` for the Request Board conditions default).
 - Typed NextAuth session (`src/types/next-auth.d.ts`, `src/types/role.ts`,
