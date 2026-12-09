@@ -21,3 +21,7 @@ prisma/*.db-journal
 
 # Vitest database
 prisma/test.db
+prisma/ui.db
+
+# Private inventory import files (local default IMPORT_DIR)
+.data/

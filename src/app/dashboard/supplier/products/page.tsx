@@ -28,7 +28,10 @@ export default async function SupplierProductsPage() {
           <h1 className="text-3xl font-black tracking-tight">My products</h1>
           <p className="text-slate-600">{products.length} listings</p>
         </div>
-        <Link href="/dashboard/supplier/products/new" className="btn-primary">+ New product</Link>
+        <div className="flex gap-2">
+          <Link href="/dashboard/supplier/products/import" className="btn-secondary">Import from Excel</Link>
+          <Link href="/dashboard/supplier/products/new" className="btn-primary">+ New product</Link>
+        </div>
       </div>
       {products.length === 0 ? (
         <div className="card text-center">

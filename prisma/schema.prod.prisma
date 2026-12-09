@@ -48,6 +48,7 @@ model User {
   requests      Request[] @relation("BuyerRequests")
   quotes        Quote[]   @relation("SupplierQuotes")
   memberships   Membership[]
+  importBatches     ImportBatch[]
 }
 
 model WelderProfile {
@@ -192,9 +193,13 @@ model Product {
   gtin            String   @default("")
   weightGrams     Int?
   countryOfOrigin String   @default("") // ISO-3166 alpha-2
+  /// The import that created or last updated it.
+  importBatchId   String?
+  importBatch     ImportBatch? @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
 
   @@index([organizationId])
   @@index([partKey])
+  @@index([importBatchId])
   @@index([organizationId, sku])
 }
 
@@ -641,6 +646,7 @@ model Organization {
   payouts            SupplierPayout[] @relation("SupplierOrgPayouts")
   requests           Request[]        @relation("BuyerOrgRequests")
   quotes             Quote[]          @relation("SupplierOrgQuotes")
+  importBatches      ImportBatch[]
 }
 
 model Membership {
@@ -673,4 +679,33 @@ model Invitation {
   createdAt      DateTime     @default(now())
 
   @@index([organizationId])
+}
+
+/// One inventory upload (docs/specs/catalogue-parts.md §3): PREVIEW until the
+/// supplier applies it. The file is kept privately (fileName under the import
+/// directory, never served) so a changed mapping can be previewed again.
+model ImportBatch {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  uploadedById   String
+  uploadedBy     User         @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  fileName       String
+  originalName   String       @default("")
+  status         String       @default("PREVIEW") // PREVIEW | APPLYING | APPLIED | FAILED | DISCARDED
+  mappingJson    String       @default("{}")
+  totalRows      Int          @default(0)
+  createdCount   Int          @default(0)
+  updatedCount   Int          @default(0)
+  unchangedCount Int          @default(0)
+  failedCount    Int          @default(0)
+  /// [{row, column, message}], capped at 1,000 entries.
+  errorsJson     String       @default("[]")
+  zeroMissing    Boolean      @default(false)
+  zeroedCount    Int          @default(0)
+  createdAt      DateTime     @default(now())
+  appliedAt      DateTime?
+  products       Product[]
+
+  @@index([organizationId, createdAt])
 }
