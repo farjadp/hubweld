@@ -2,6 +2,48 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.0] - 2026-12-08
+
+### Added
+- **Commissions and buyer premium**: each order records its source (`CART`,
+  `REQUEST`, `AUCTION`) and the fee rates in force when it was created, so a
+  later rate change never alters an existing order. Rates come from
+  `COMMISSION_REQUEST_BPS`, `COMMISSION_AUCTION_SELLER_BPS` and
+  `BUYER_PREMIUM_AUCTION_BPS` (basis points; unset = 0). See
+  `docs/specs/commission.md`.
+- **Supplier payouts**: one payout row per supplier per order (gross, fee,
+  net, hold, due date, paid reference). `/admin/payouts` lists and records
+  payouts, the admin order page shows them, suppliers see theirs at
+  `/dashboard/supplier/payouts`. `/api/cron/payouts` releases holds that ran
+  out, run hourly by `.github/workflows/hourly-cron.yml`.
+- **Request Board**: buyers post what they need, approved suppliers quote,
+  the buyer compares quotes side by side and awards one; the award becomes a
+  normal order (source `REQUEST`) with an on-hold payout. Pages `/requests`,
+  `/requests/new`, `/requests/[id]`, `/dashboard/requests`,
+  `/admin/requests`, and reports on requests and quotes.
+  `/api/cron/close-requests` closes and expires requests hourly. See
+  `docs/specs/request-board.md`.
+- **Tests**: Vitest (`npm test`), 50 tests covering fee arithmetic, payout
+  ledger, guarded stock, rate limits and every Request Board acceptance
+  criterion.
+
+### Security
+- **DB-backed rate limiting**: failed sign-ins (10 per 15 min per email, web
+  and mobile), sign-ups (5 per hour per IP), requests (10 a day per buyer)
+  and quotes (30 an hour per supplier). Counters live in the `RateLimit`
+  table so they hold across instances.
+
+### Fixed
+- Stock decrement is guarded so two checkouts cannot oversell.
+- Payment and payout dates no longer land a day early in Canadian time zones.
+- Deleting a user with orders or payouts answers 409 instead of a 500.
+
+### Database
+- Migrations `20261119000000_commission_payouts` and
+  `20261120000000_request_board`. Additive: new tables `SupplierPayout`,
+  `RateLimit`, `Request`, `RequestItem`, `Quote`, `QuoteLine`; new columns on
+  `Order` and `OrderItem`; `OrderItem.productId` becomes nullable.
+
 ## [Unreleased] - 2026-10-20
 
 ### Security
