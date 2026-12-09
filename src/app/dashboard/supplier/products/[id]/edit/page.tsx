@@ -10,7 +10,7 @@ export default async function EditProductPage(props: { params: Promise<{ id: str
   const params = await props.params;
   const session = await getServerSession(authOptions);
   if (!session) redirect(`/login?callbackUrl=/dashboard/supplier/products/${params.id}/edit`);
-  const me = session.user as any;
+  const me = session.user;
   if (me.role !== "SUPPLIER" && me.role !== "ADMIN") redirect("/dashboard");
 
   const product = await prisma.product.findUnique({ where: { id: params.id } });

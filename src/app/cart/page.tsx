@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function CartPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login?callbackUrl=/cart");
-  const me = session.user as any;
+  const me = session.user;
   const cart = await getOrCreateCart(me.id);
 
   const items = cart.items.map((i) => ({

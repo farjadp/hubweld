@@ -13,9 +13,9 @@ import { authOptions } from "@/lib/auth";
  */
 export async function requireAdmin(): Promise<{ id: string; role: string; email: string; name: string } | null> {
   const session = await getServerSession(authOptions);
-  const me = session?.user as any;
+  const me = session?.user;
   if (!me || me.role !== "ADMIN") return null;
-  return me;
+  return { id: me.id, role: me.role, email: me.email ?? "", name: me.name ?? "" };
 }
 
 /** The 403 body every admin route returns, so the client sees one shape. */

@@ -14,7 +14,7 @@ export default async function OrderDetailPage(props: { params: Promise<{ id: str
   const [params, searchParams] = await Promise.all([props.params, props.searchParams]);
   const session = await getServerSession(authOptions);
   if (!session) redirect(`/login?callbackUrl=/orders/${params.id}`);
-  const me = session.user as any;
+  const me = session.user;
   const order = await prisma.order.findUnique({
     where: { id: params.id },
     include: {

@@ -34,7 +34,7 @@ export default async function JobDetailPage(props: { params: Promise<{ id: strin
     },
   });
   if (!job) notFound();
-  const me = session?.user as any;
+  const me = session?.user;
   const isOwner = me?.id === job.customerId;
   const isWelder = me?.role === "WELDER";
   const acceptedBid = job.bids.find((b) => b.status === "ACCEPTED");

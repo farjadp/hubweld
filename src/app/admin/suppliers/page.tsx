@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminSuppliersPage() {
   const session = await getServerSession(authOptions);
-  const me = session?.user as any;
+  const me = session?.user;
   if (!me) redirect("/login?callbackUrl=/admin/suppliers");
   if (me.role !== "ADMIN") redirect("/dashboard");
 

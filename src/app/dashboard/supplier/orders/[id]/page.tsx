@@ -12,7 +12,7 @@ export default async function SupplierOrderDetailPage(props: { params: Promise<{
   const params = await props.params;
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login");
-  const me = session.user as any;
+  const me = session.user;
   if (me.role !== "SUPPLIER" && me.role !== "ADMIN") redirect("/dashboard");
 
   const order = await prisma.order.findUnique({

@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminProductsPage(props: { searchParams: Promise<{ q?: string; status?: string }> }) {
   const searchParams = await props.searchParams;
   const session = await getServerSession(authOptions);
-  const me = session?.user as any;
+  const me = session?.user;
   if (!me) redirect("/login?callbackUrl=/admin/products");
   if (me.role !== "ADMIN") redirect("/dashboard");
 

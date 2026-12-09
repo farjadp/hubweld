@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export default async function SupplierOrdersPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login?callbackUrl=/dashboard/supplier/orders");
-  const me = session.user as any;
+  const me = session.user;
   if (me.role !== "SUPPLIER" && me.role !== "ADMIN") redirect("/dashboard");
 
   const items = await prisma.orderItem.findMany({

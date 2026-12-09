@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export default async function SupplierDashboardPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login?callbackUrl=/dashboard/supplier");
-  const me = session.user as any;
+  const me = session.user;
   if (me.role !== "SUPPLIER" && me.role !== "ADMIN") redirect("/dashboard");
 
   const [profile, productCount, activeCount, recentItems, allPaidItems] = await Promise.all([

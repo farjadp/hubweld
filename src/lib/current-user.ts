@@ -32,9 +32,9 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   }
 
   const session = await getServerSession(authOptions);
-  const u = session?.user as any;
+  const u = session?.user;
   if (!u?.id) return null;
-  return { id: u.id, role: u.role, email: u.email, name: u.name };
+  return { id: u.id, role: u.role, email: u.email ?? "", name: u.name ?? "" };
 }
 
 async function userFromBearer(token: string): Promise<CurrentUser | null> {
