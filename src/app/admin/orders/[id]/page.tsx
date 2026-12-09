@@ -40,6 +40,7 @@ export default async function AdminOrderPage({ params }: { params: { id: string 
   const invoices: InvoiceData[] = order.invoices.map((inv) => ({
     id: inv.id,
     number: inv.number,
+    currency: inv.currency,
     amountCents: inv.amountCents,
     status: inv.status,
     issuedAt: inv.issuedAt.toISOString(),

@@ -26,6 +26,8 @@ export type PaymentData = {
 export type InvoiceData = {
   id: string;
   number: string;
+  /** Invoice currency; every amount on the invoice is in it. */
+  currency?: string;
   amountCents: number;
   status: string;
   issuedAt: string;
@@ -212,6 +214,9 @@ function PaymentForm({ invoice, outstanding, shipCountry, onClose }: { invoice: 
   const [localFee, setLocalFee] = useState("");
   const [rate, setRate] = useState("");
   const [reference, setReference] = useState("");
+  const [cadCredited, setCadCredited] = useState("");
+  const invCurrency = invoice.currency ?? "CAD";
+  const foreign = invCurrency !== "CAD";
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -235,6 +240,8 @@ function PaymentForm({ invoice, outstanding, shipCountry, onClose }: { invoice: 
           paidAt: `${paidAt}T12:00:00Z`,
           reference,
           notes,
+          // The CAD that actually landed, for invoices in another currency.
+          ...(foreign && cadCredited.trim() ? { cadCreditedCents: toCents(cadCredited) } : {}),
           ...(exchange
             ? {
                 exchangeName, exchangeBranch, exchangeCountry, localCurrency,
@@ -263,9 +270,15 @@ function PaymentForm({ invoice, outstanding, shipCountry, onClose }: { invoice: 
         </select>
       </label>
       <label>
-        <span className="label">Credited (CAD)</span>
+        <span className="label">Credited ({invCurrency})</span>
         <input className="input" type="number" step="0.01" min="0.01" required value={amount} onChange={(e) => setAmount(e.target.value)} />
       </label>
+      {foreign && (
+        <label>
+          <span className="label">CAD received</span>
+          <input className="input" type="number" step="0.01" min="0.01" value={cadCredited} onChange={(e) => setCadCredited(e.target.value)} placeholder="From the bank statement" />
+        </label>
+      )}
       <label>
         <span className="label">Paid on</span>
         <input className="input" type="date" required value={paidAt} onChange={(e) => setPaidAt(e.target.value)} />
