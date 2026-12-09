@@ -6,15 +6,6 @@ import { createHash, timingSafeEqual } from "crypto";
 export const dynamic = "force-dynamic"; // Ensure it's not cached
 export const maxDuration = 60; // Max duration for Vercel/Railway (if supported)
 
-/**
- * Authorise the caller.
- *
- * The secret used to travel as `?secret=`, which puts it in the access log of
- * every proxy on the way and in Railway's own request log. It now comes in a
- * header. The query form is still accepted so an already-deployed GitHub
- * Action keeps working through one release — remove it after the workflow
- * ships, and rotate CRON_SECRET, since the old value has been logged.
- */
 /** Constant-time compare: hash both sides so timingSafeEqual sees equal lengths. */
 function secretMatches(provided: string | null | undefined, expected: string): boolean {
   if (!provided) return false;
@@ -23,14 +14,18 @@ function secretMatches(provided: string | null | undefined, expected: string): b
   return timingSafeEqual(a, b);
 }
 
+/**
+ * Authorise the caller: `Authorization: Bearer $CRON_SECRET` only.
+ *
+ * The secret used to travel as `?secret=`, which puts it in the access log of
+ * every proxy on the way and in Railway's own request log. That form (and the
+ * unused `x-cron-secret` header) was removed in v0.2.0; a query-string secret
+ * now gets 401. Rotate CRON_SECRET after deploy, since the old value was logged.
+ */
 function authorised(request: Request, expected: string): boolean {
   const header = request.headers.get("authorization") ?? "";
   const bearer = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
-  if (secretMatches(bearer, expected)) return true;
-  if (secretMatches(request.headers.get("x-cron-secret"), expected)) return true;
-
-  // Deprecated: query-string fallback.
-  return secretMatches(new URL(request.url).searchParams.get("secret"), expected);
+  return secretMatches(bearer, expected);
 }
 
 export async function GET(request: Request) {

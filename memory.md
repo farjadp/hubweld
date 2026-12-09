@@ -52,7 +52,7 @@ The database has several interconnected entities:
 ## 5. Automated AI Blog Generation
 - **Endpoint:** `/api/cron/generate-article`
 - **Function:** Uses OpenAI API (`gpt-4o`) to write and publish SEO/GEO/AIO optimized articles **in English** (the prompt has always been English — this file used to say Persian).
-- **Auth:** `Authorization: Bearer $CRON_SECRET`. The legacy `?secret=` query form still works for one release; remove it and rotate the secret, because URLs are written to access logs.
+- **Auth:** `Authorization: Bearer $CRON_SECRET` only, compared in constant time. The legacy `?secret=` query form (and the unused `x-cron-secret` header) was removed in v0.2.0 and now gets 401. Never put the secret in a URL: URLs are written to access logs. An unset `CRON_SECRET` returns 500.
 - **Trigger:** 3 times a week (Mon, Wed, Fri at 08:00 UTC) via GitHub Actions (`.github/workflows/blog-cron.yml`).
 - **Rendering:** article HTML is passed through an allowlist in `src/lib/sanitize.ts` before it reaches a reader. Model output is not trusted markup.
 - **Required Secrets:**
