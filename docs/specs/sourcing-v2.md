@@ -111,6 +111,7 @@ Request status gains `PARTIALLY_AWARDED`: some lines are awarded and others are 
 
 ## 6. Rules
 
+- **Approval:** only organizations approved to buy can publish a request or award, and only approved suppliers can quote or decline ([organizations.md](organizations.md) §4). An unapproved buyer can still paste a BOM and see matches.
 - **Visibility:** an INVITED request is visible only to invited organizations until `openToAllAfter`. Others get 404. An OPEN request behaves as in v1.
 - **Declining:** an invited supplier can decline with a reason. The buyer sees "3 invited · 1 quoted · 1 declined (no stock) · 1 not viewed". HubWeld Production had a `rfq_declined` status but no reason.
 - **Quoting:** per line, with quantity (may be less than asked), unit price, condition, lead time, origin and substitute. Freight is per quote. The server computes every total, as in v1.
@@ -120,7 +121,7 @@ Request status gains `PARTIALLY_AWARDED`: some lines are awarded and others are 
 - **Split award:** the buyer selects cells, at most one quote per line. A quote with `allowPartial = false` can only be awarded whole. The supplier's freight is charged in full for any awarded quote. Lines not awarded stay open until the request closes, and the request is PARTIALLY_AWARDED.
 - **Award → one Order** (extends [request-board.md](request-board.md) §6), in one transaction, with the same conditional-update guard against double awards. The guard moves to the line level: `updateMany` on `QuoteLine` where the line is not yet awarded.
   - One `Order` per award action, with `OrderItem`s from every selected line. Each item carries its quote's supplier organization. Our `Order` already supports several suppliers per order, and `SupplierPayout` is one row per supplier per order.
-  - Currency: the buyer picks the order currency at award. The default is the quote currency when only one quote is awarded. Conversion follows [multi-currency.md](multi-currency.md) §4.
+  - Currency: the order is in an enabled order currency ([multi-currency.md](multi-currency.md) §5). Today that is CAD only, so quotes in USD, EUR, AED or TRY are converted to CAD at award, with the spread, and the buyer sees the CAD amount before confirming. Once more order currencies are enabled, the buyer picks one, defaulting to the quote currency when a single quote is awarded.
   - Stock is decremented only for lines linked to a product, with the same guarded `updateMany` as v1.
   - Commission: `COMMISSION_REQUEST_BPS` per supplier payout, as in v1.
 - **Expiry and closing:** as in v1 (`effectiveStatus()`, `/api/cron/close-requests`). Quotes past `validUntil` cannot be awarded.

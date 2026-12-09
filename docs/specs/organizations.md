@@ -34,6 +34,9 @@ model Organization {
   // Supplier approval moves here from SupplierProfile.approved (kept in sync during the transition).
   isSupplier          Boolean   @default(false)
   supplierApprovedAt  DateTime?
+  // Decided 2026-12-08: an organization needs approval to BUY as well as to sell.
+  buyerApprovedAt     DateTime?
+  approvalNote        String    @default("")   // why it was approved or refused, seen by admins only
   // Who gets incoming requests, quotes and orders by default (HubWeld Production's "main sales contact").
   salesContactUserId  String?
   defaultCurrency     String    @default("CAD")   // see multi-currency.md
@@ -110,6 +113,20 @@ Scopes decide what a member does day to day. They are independent of role:
 
 OWNER and ADMIN implicitly hold all scopes. The last OWNER cannot leave or be demoted. The server enforces this with a conditional update, not a read-then-write.
 
+### Approval to buy and to sell (decided 2026-12-08)
+
+Both sides need approval:
+
+| | Not approved | Approved |
+|---|---|---|
+| Buy (`buyerApprovedAt`) | can browse, see prices, fill a cart and draft a request; **cannot** check out, publish a request, award or bid | everything with BUY |
+| Sell (`supplierApprovedAt`) | can build its catalogue and run imports as DRAFT; **cannot** publish products or quote | everything with SELL |
+
+- Sign-up asks the organization to apply to buy, to sell, or both, with legal name, country, tax number (optional) and website. Admins review in `/admin/organizations`: a queue with approve buy, approve sell or refuse (with a note), and the applicant is emailed and pushed.
+- The checks live in `requireScope()`. BUY also requires `buyerApprovedAt`, and SELL publishing also requires `supplierApprovedAt`. The UI shows "Your company is awaiting approval" instead of a disabled button with no reason, on web and mobile.
+- The welder jobs marketplace is unaffected: customers post jobs and welders bid as individuals, as today.
+- **Existing accounts are grandfathered.** The backfill sets `buyerApprovedAt` on every existing organization, because they can buy today and taking that away would break live customers. Approval applies to organizations created after release.
+
 ## 5. Authorization: one helper
 
 New `src/lib/org.ts`:
@@ -147,7 +164,7 @@ Notifications: an event that today goes to "the supplier" (`notifyUsers()` in `s
 ## 7. Migration (Postgres, reversible in steps)
 
 1. **Migration A (additive):** create `Organization`, `Membership`, `Invitation`. Add the nullable owner columns and `User.activeOrgId`.
-2. **Backfill script** (`prisma/backfill-organizations.mjs`, idempotent, run once from the runbook): for each user, create a PERSONAL organization named after `SupplierProfile.businessName` or `User.name`, with an OWNER membership and all scopes, then set `activeOrgId`. Copy `SupplierProfile.approved` to `isSupplier` and `supplierApprovedAt`. Fill every owner column from its actor column's personal organization.
+2. **Backfill script** (`prisma/backfill-organizations.mjs`, idempotent, run once from the runbook): for each user, create a PERSONAL organization named after `SupplierProfile.businessName` or `User.name`, with an OWNER membership and all scopes, then set `activeOrgId`. Copy `SupplierProfile.approved` to `isSupplier` and `supplierApprovedAt`, and set `buyerApprovedAt` to the backfill time for every organization (grandfathered, §4). Fill every owner column from its actor column's personal organization.
 3. **Code switch:** routes move to `org.ts`. Writes set both the actor column and the owner column.
 4. **Migration B:** make the owner columns `NOT NULL`, swap the unique constraints in §3, and add the indexes.
 5. Converting a PERSONAL organization to COMPANY is just renaming it and inviting people. No data moves.
@@ -174,4 +191,4 @@ Rollback: until migration B, the old code still works, because the actor columns
 ## 10. Open questions for Farjad
 
 1. Do we keep the role names CUSTOMER and SUPPLIER on `User`, or does "supplier" become purely an organization property (`isSupplier`)? Recommendation: organization property; keep `User.role` for WELDER and ADMIN only, after phase 2.
-2. Should an organization need approval before it can *buy* (credit risk on net-30), or only before it can sell, as today?
+2. ~~Approval to buy?~~ Decided 2026-12-08: both buying and selling need approval (§4). Existing accounts are grandfathered.
