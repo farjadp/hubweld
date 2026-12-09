@@ -1,3 +1,5 @@
+import { documentLocale, localizeError } from "@/lib/i18n/errors";
+
 /**
  * Client-side mutation helper.
  *
@@ -25,7 +27,7 @@ export async function mutate<T = any>(
     } catch {
       /* non-JSON error body — keep the status message */
     }
-    throw new Error(message);
+    throw new Error(localizeError(message, documentLocale()));
   }
 
   try {
@@ -37,5 +39,5 @@ export async function mutate<T = any>(
 
 /** Narrow an unknown catch value to a displayable message. */
 export function errorMessage(e: unknown, fallback = "Something went wrong"): string {
-  return e instanceof Error && e.message ? e.message : fallback;
+  return localizeError(e instanceof Error && e.message ? e.message : fallback, documentLocale());
 }

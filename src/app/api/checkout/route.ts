@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
 import { notifyUsers } from "@/lib/push";
 import { getOrCreateCart, cartTotals } from "@/lib/cart";
+import { asLocale } from "@/lib/email-templates";
 import { sendOrderReceivedToBuyer, sendOrderAlertToOps, sendOrderAlertToSupplier } from "@/lib/order-emails";
 import { takeStock, StockError } from "@/lib/orders";
 import { createPayouts } from "@/lib/payouts";
@@ -122,14 +123,17 @@ export async function POST(req: Request) {
   // throws — a mail outage must not lose a recorded order.
   const suppliers = await prisma.user.findMany({
     where: { id: { in: [...new Set(items.map((i) => i.supplierId))] } },
-    select: { id: true, email: true, name: true, supplierProfile: { select: { businessName: true } } },
+    select: { id: true, email: true, name: true, locale: true, supplierProfile: { select: { businessName: true } } },
   });
+  // Each email goes out in its recipient's language.
+  const buyer = await prisma.user.findUnique({ where: { id: me.id }, select: { locale: true } });
 
   const payload = {
     id: order.id,
     reference: `#${order.id.slice(-8).toUpperCase()}`,
     buyerName: d.name,
     buyerEmail: me.email as string,
+    buyerLocale: asLocale(buyer?.locale),
     paymentMethod: d.paymentMethod,
     currency: pricing.orderCurrency,
     items: items.map((i) => ({
@@ -163,6 +167,7 @@ export async function POST(req: Request) {
         // alignment between `items` and `payload.items` was one refactor away
         // from mailing a supplier somebody else's order lines.
         items: payload.items.filter((li) => li.supplierId === s.id),
+        locale: asLocale(s.locale),
       })
     ),
   ]);

@@ -9,6 +9,7 @@ import { awardInput, awardLines, awardQuote, awardScope, RequestError } from "@/
 import { CurrencyError, pricingFor } from "@/lib/order-pricing";
 import { FxError } from "@/lib/fx";
 import { asCurrency } from "@/lib/currency";
+import { asLocale } from "@/lib/email-templates";
 import { sendOrderAlertToOps, sendOrderAlertToSupplier, sendOrderReceivedToBuyer, type OrderForEmail } from "@/lib/order-emails";
 
 export const dynamic = "force-dynamic";
@@ -64,12 +65,12 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     where: { id: result.orderId },
     include: {
       items: true,
-      buyer: { select: { email: true } },
+      buyer: { select: { email: true, locale: true } },
     },
   });
   const suppliers = await prisma.user.findMany({
     where: { id: { in: result.winners.map((w) => w.supplierId) } },
-    select: { id: true, email: true, name: true, supplierProfile: { select: { businessName: true } } },
+    select: { id: true, email: true, name: true, locale: true, supplierProfile: { select: { businessName: true } } },
   });
   const nameOf = (id: string) => {
     const u = suppliers.find((x) => x.id === id);
@@ -80,6 +81,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     reference: orderReference(order.id),
     buyerName: order.shipName,
     buyerEmail: order.buyer.email,
+    buyerLocale: asLocale(order.buyer.locale),
     paymentMethod: order.paymentMethod as "contact" | "net30",
     currency: asCurrency(order.currency),
     items: order.items.map((i) => ({ name: i.nameSnapshot, quantity: i.quantity, priceCents: i.priceCents, supplierId: i.supplierId, supplier: nameOf(i.supplierId) })),
@@ -99,7 +101,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     ...result.winners.map((w) => {
       const u = suppliers.find((x) => x.id === w.supplierId);
       const items = payload.items.filter((i) => i.supplierId === w.supplierId);
-      return u ? sendOrderAlertToSupplier(payload, { email: u.email, name: nameOf(u.id), items }) : Promise.resolve();
+      return u ? sendOrderAlertToSupplier(payload, { email: u.email, name: nameOf(u.id), items, locale: asLocale(u.locale) }) : Promise.resolve();
     }),
   ]);
 

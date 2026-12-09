@@ -6,6 +6,7 @@ import { syncSupplierOrg } from "@/lib/org";
 import { opsAddress, sendMailSafe } from "@/lib/email";
 import { SITE_URL } from "@/lib/site";
 import { button, escapeHtml, layout } from "@/lib/email-templates";
+import { getLocale } from "@/lib/i18n/server";
 import { consume, clientIp, LIMITS, tooManyMessage } from "@/lib/rate-limit";
 
 const schema = z.object({
@@ -45,6 +46,7 @@ export async function POST(req: Request) {
     data: {
       email, passwordHash, name, role, city,
       termsAcceptedAt: new Date(),
+      locale: getLocale(),
       welderProfile: role === "WELDER" ? { create: {} } : undefined,
       supplierProfile: role === "SUPPLIER" ? { create: { businessName: businessName || name } } : undefined,
     },

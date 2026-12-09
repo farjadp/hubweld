@@ -23,6 +23,9 @@ model User {
   accessExpiresAt DateTime?
   /// The organization the user acts for on the web (mobile sends X-Org).
   activeOrgId   String?
+  /// Language for emails and notifications: "en" | "fa". Set at sign-up and
+  /// whenever the signed-in user switches language on the web.
+  locale        String   @default("en")
   createdAt     DateTime @default(now())
 
   welderProfile   WelderProfile?

@@ -2,7 +2,8 @@ import { prisma } from "@/lib/prisma";
 import { contains } from "@/lib/search";
 import { SITE_URL } from "@/lib/site";
 import { sendMailSafe } from "@/lib/email";
-import { layout, button, escapeHtml } from "@/lib/email-templates";
+import { layout, button, escapeHtml, htmlT, asLocale, textT } from "@/lib/email-templates";
+import { teamEmails } from "@/lib/i18n/messages/emails";
 
 /**
  * Approval of organizations to buy and to sell (docs/specs/organizations.md §4).
@@ -151,29 +152,33 @@ export async function decide(orgId: string, action: ApprovalAction, note: string
   if (action === "revokeBuy" || action === "revokeSell") return; // ops tells them directly
   const managers = await prisma.membership.findMany({
     where: { organizationId: orgId, role: { in: ["OWNER", "ADMIN"] } },
-    select: { user: { select: { email: true, name: true } } },
+    select: { user: { select: { email: true, name: true, locale: true } } },
   });
   await Promise.all(managers.map((m) => sendDecisionEmail(m.user, org.name, action, note)));
 }
 
-async function sendDecisionEmail(to: { email: string; name: string }, orgName: string, action: ApprovalAction, note: string) {
+async function sendDecisionEmail(to: { email: string; name: string; locale: string }, orgName: string, action: ApprovalAction, note: string) {
+  const locale = asLocale(to.locale);
+  const t = textT(teamEmails, locale);
+  const h = htmlT(teamEmails, locale);
   const approved = action !== "refuse";
-  const what = action === "approveBuy" ? "buy" : "sell";
-  const subject = approved ? `${orgName} is approved to ${what} on HubWeld` : `About your HubWeld application for ${orgName}`;
-  const link = approved ? `${SITE_URL}${what === "buy" ? "/shop" : "/dashboard/supplier"}` : `${SITE_URL}/contact`;
-  const lead = approved
-    ? `${escapeHtml(orgName)} can now ${what === "buy" ? "check out, post part requests and award quotes" : "publish products and quote on part requests"}.`
-    : `We could not approve ${escapeHtml(orgName)} on HubWeld yet.`;
+  const buy = action === "approveBuy";
+  const subject = approved ? t(buy ? "approvedSubjectBuy" : "approvedSubjectSell", { org: orgName }) : t("refusedSubject", { org: orgName });
+  const link = approved ? `${SITE_URL}${buy ? "/shop" : "/dashboard/supplier"}` : `${SITE_URL}/contact`;
+  const leadKey = approved ? (buy ? "approvedLeadBuy" : "approvedLeadSell") : "refusedLead";
+  const textKey = approved ? (buy ? "approvedTextBuy" : "approvedTextSell") : "refusedLead";
+  const names = { name: to.name, org: orgName };
   await sendMailSafe({
     to: to.email,
     subject,
     html: layout({
+      locale,
       preheader: subject,
-      heading: approved ? "You're approved" : "Application not approved",
-      body: `<p style="margin:0 0 12px 0;">${escapeHtml(to.name)}, ${lead}</p>
+      heading: t(approved ? "approvedHeading" : "refusedHeading"),
+      body: `<p style="margin:0 0 12px 0;">${h(leadKey, names)}</p>
         ${note ? `<p style="margin:0 0 12px 0;">${escapeHtml(note)}</p>` : ""}
-        ${button(link, approved ? (what === "buy" ? "Go to the shop" : "Open the supplier dashboard") : "Contact us")}`,
+        ${button(link, t(approved ? (buy ? "goShop" : "openSupplierDashboard") : "contactUs"), locale)}`,
     }),
-    text: `${to.name}, ${approved ? `${orgName} can now ${what} on HubWeld.` : `we could not approve ${orgName} on HubWeld yet.`}${note ? `\n\n${note}` : ""}\n\n${link}`,
+    text: `${t(textKey, names)}${note ? `\n\n${note}` : ""}\n\n${link}`,
   });
 }

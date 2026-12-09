@@ -7,6 +7,7 @@ import { useLocale, useT } from "@/lib/i18n/client";
 import { supplierImport } from "@/lib/i18n/messages/supplier";
 import { common } from "@/lib/i18n/messages/common";
 import { formatDate } from "@/lib/i18n/translate";
+import { localizeError } from "@/lib/i18n/errors";
 
 type ImportKey = keyof typeof supplierImport.en;
 
@@ -32,7 +33,10 @@ export default function ImportWizard({ history }: { history: ImportBatchDto[] })
   const locale = useLocale();
   /** Translates a dynamic key when it exists, otherwise shows the raw value. */
   const tk = (key: string, raw: string) => (key in supplierImport.en ? t(key as ImportKey) : raw);
-  const fail = async (res: Response) => setError((await readError(res)) ?? t("genericError", { status: res.status }));
+  const fail = async (res: Response) => {
+    const msg = await readError(res);
+    setError(msg ? localizeError(msg, locale) : t("genericError", { status: res.status }));
+  };
   const [step, setStep] = useState<Step>("upload");
   const [preview, setPreview] = useState<ImportPreviewDto | null>(null);
   const [done, setDone] = useState<Done | null>(null);
@@ -153,7 +157,7 @@ export default function ImportWizard({ history }: { history: ImportBatchDto[] })
               ))}
             </div>
             {preview.mappingProblems.length > 0 && (
-              <ul className="mt-3 list-disc ps-5 text-sm text-red-800">{preview.mappingProblems.map((m) => <li key={m}>{m}</li>)}</ul>
+              <ul className="mt-3 list-disc ps-5 text-sm text-red-800">{preview.mappingProblems.map((m) => <li key={m}>{localizeError(m, locale)}</li>)}</ul>
             )}
           </section>
 
@@ -187,7 +191,7 @@ export default function ImportWizard({ history }: { history: ImportBatchDto[] })
                         <td className="pe-2" dir="ltr">{r.partNumber || r.sku}</td>
                         <td className="pe-2">{r.name}</td>
                         <td className="text-slate-600">
-                          {r.errors.map((e, i) => <div key={i} className="text-red-800">{e.column}: {e.message}</div>)}
+                          {r.errors.map((e, i) => <div key={i} className="text-red-800">{e.column}: {localizeError(e.message, locale)}</div>)}
                           {r.changed && <div>{t("changes", { list: r.changed.map((c) => tk(`field_${c}`, c)).join(locale === "fa" ? "، " : ", ") })}</div>}
                         </td>
                       </tr>

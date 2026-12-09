@@ -3,9 +3,10 @@ import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useT } from "@/lib/i18n/client";
+import { useLocale, useT } from "@/lib/i18n/client";
 import { auth } from "@/lib/i18n/messages/auth";
 import { common } from "@/lib/i18n/messages/common";
+import { localizeError } from "@/lib/i18n/errors";
 
 export default function RegisterPage() {
   const tc = useT(common);
@@ -14,6 +15,7 @@ export default function RegisterPage() {
 
 function RegisterInner() {
   const t = useT(auth);
+  const locale = useLocale();
   const router = useRouter();
   const params = useSearchParams();
   const initialRole = (() => { const r = params.get("role"); return r === "WELDER" || r === "SUPPLIER" ? r : "CUSTOMER"; })();
@@ -25,7 +27,7 @@ function RegisterInner() {
     e.preventDefault();
     setLoading(true); setErr(null);
     const res = await fetch("/api/auth/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
-    if (!res.ok) { const data = await res.json().catch(() => ({})); setErr(data.error || t("registerFailed")); setLoading(false); return; }
+    if (!res.ok) { const data = await res.json().catch(() => ({})); setErr(data.error ? localizeError(data.error, locale) : t("registerFailed")); setLoading(false); return; }
     const signInRes = await signIn("credentials", { email: form.email, password: form.password, redirect: false });
     setLoading(false);
     if (signInRes?.error) { setErr(t("signInAfterRegisterFailed")); return; }

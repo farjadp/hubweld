@@ -2,10 +2,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CONDITIONS } from "@/lib/parts";
-import { useT } from "@/lib/i18n/client";
+import { useLocale, useT } from "@/lib/i18n/client";
 import { supplierProducts } from "@/lib/i18n/messages/supplier";
 import { common } from "@/lib/i18n/messages/common";
 import { CURRENCIES, CURRENCY_LABEL } from "@/lib/currency";
+import { localizeError } from "@/lib/i18n/errors";
 
 type Initial = {
   name: string; brand: string; sku: string; slug: string; categoryId: string;
@@ -33,6 +34,7 @@ export default function ProductForm({
   const router = useRouter();
   const t = useT(supplierProducts);
   const tc = useT(common);
+  const locale = useLocale();
   const [form, setForm] = useState<Initial>(initial ?? { ...blank, categoryId: categories[0]?.id ?? "" });
   const [priceDollars, setPriceDollars] = useState((form.priceCents / 100).toFixed(2));
   const [err, setErr] = useState<string | null>(null);
@@ -52,7 +54,7 @@ export default function ProductForm({
       const d = await res.json().catch(() => ({}));
       const fields = d.details?.fieldErrors as Record<string, string[]> | undefined;
       const first = fields && Object.entries(fields).find(([, m]) => m?.length);
-      setErr(first ? `${first[0]}: ${first[1][0]}` : d.error || t("saveError"));
+      setErr(first ? `${first[0]}: ${localizeError(first[1][0], locale)}` : d.error ? localizeError(d.error, locale) : t("saveError"));
       return;
     }
     router.push("/dashboard/supplier/products");

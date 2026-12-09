@@ -1,14 +1,16 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useT } from "@/lib/i18n/client";
+import { useLocale, useT } from "@/lib/i18n/client";
 import { shop } from "@/lib/i18n/messages/shop";
 import { common } from "@/lib/i18n/messages/common";
+import { localizeError } from "@/lib/i18n/errors";
 
 export default function AddToCartButton({ productId, maxStock }: { productId: string; maxStock: number }) {
   const router = useRouter();
   const t = useT(shop);
   const tc = useT(common);
+  const locale = useLocale();
   const [qty, setQty] = useState(1);
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -22,7 +24,7 @@ export default function AddToCartButton({ productId, maxStock }: { productId: st
     });
     setLoading(false);
     if (res.status === 401) { router.push(`/login?callbackUrl=${encodeURIComponent(window.location.pathname)}`); return false; }
-    if (!res.ok) { const d = await res.json().catch(() => ({})); setMsg(d.error || t("addFailed")); return false; }
+    if (!res.ok) { const d = await res.json().catch(() => ({})); setMsg(d.error ? localizeError(d.error, locale) : t("addFailed")); return false; }
     setMsg(t("added"));
     router.refresh();
     return true;

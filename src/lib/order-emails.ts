@@ -2,7 +2,9 @@ import { SITE_URL } from "@/lib/site";
 import { formatAmount } from "@/lib/money";
 import { asCurrency, type Currency } from "@/lib/currency";
 import { sendMailSafe, opsAddress } from "@/lib/email";
-import { layout, button, notice, itemsTable, addressBlock, escapeHtml, type LineItem } from "@/lib/email-templates";
+import { layout, button, notice, itemsTable, addressBlock, escapeHtml, htmlT, type LineItem, textT } from "@/lib/email-templates";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import { emailLayout, orderEmails } from "@/lib/i18n/messages/emails";
 
 export type OrderForEmail = {
   /** The order currency; CAD when absent. */
@@ -11,6 +13,8 @@ export type OrderForEmail = {
   reference: string;
   buyerName: string;
   buyerEmail: string;
+  /** The buyer's User.locale; their email is written in it. English when absent. */
+  buyerLocale?: Locale;
   paymentMethod: "contact" | "net30";
   items: LineItem[];
   subtotalCents: number;
@@ -34,6 +38,12 @@ const P = (t: string) => `<p style="margin:0 0 14px 0;">${t}</p>`;
 
 const cur = (o: { currency?: string }) => asCurrency(o.currency);
 
+/** Plain-text item lines, shared by every order email. */
+function itemLines(items: LineItem[], order: OrderForEmail, locale: Locale): string[] {
+  const t = textT(emailLayout, locale);
+  return items.map((i) => `  ${t("itemLine", { qty: i.quantity, name: i.name, amount: formatAmount(i.priceCents * i.quantity, cur(order)) })}`);
+}
+
 function addressLines(s: OrderForEmail["ship"]): string[] {
   return [
     s.name,
@@ -45,68 +55,67 @@ function addressLines(s: OrderForEmail["ship"]): string[] {
   ];
 }
 
-/** To the buyer: the gateway is down, the order is recorded, we will call. */
+/** To the buyer, in their language: the gateway is down, the order is recorded, we will call. */
 export async function sendOrderReceivedToBuyer(order: OrderForEmail) {
+  const locale = order.buyerLocale ?? DEFAULT_LOCALE;
+  const t = textT(orderEmails, locale);
+  const h = htmlT(orderEmails, locale);
+  const l = textT(emailLayout, locale);
   const totals = {
     subtotalCents: order.subtotalCents,
     shippingCents: order.shippingCents,
     taxCents: order.taxCents,
     totalCents: order.totalCents,
   };
+  const ref = { ref: order.reference };
 
   const html = layout({
-    preheader: `We have your order ${order.reference}. Nothing has been charged — our team will contact you to arrange payment.`,
-    heading: `Order ${order.reference} received`,
+    locale,
+    preheader: t("buyerPreheader", ref),
+    heading: t("buyerHeading", ref),
     body: `
-      ${P(`Thanks, ${escapeHtml(order.buyerName)}. Your order is recorded and reserved.`)}
-      ${notice(
-        "Card payments are temporarily unavailable",
-        "Our payment gateway is being reconnected, so nothing has been charged and no card details were stored. A member of our team will contact you shortly to confirm the order and arrange payment — by invoice, transfer, or card over the phone, whichever suits you."
-      )}
-      ${P(`<strong style="color:#16181D;">You asked us to:</strong> ${
-        order.paymentMethod === "net30"
-          ? "invoice you on Net 30 terms (subject to account approval)"
-          : "contact you to arrange payment"
+      ${P(h("buyerThanks", { name: order.buyerName }))}
+      ${notice(t("gatewayTitle"), t("gatewayBody"), locale)}
+      ${P(`<strong style="color:#16181D;">${h("askedLabel")}</strong> ${
+        order.paymentMethod === "net30" ? h("askedNet30") : h("askedContact")
       }.`)}
-      ${itemsTable(order.items, totals)}
-      ${addressBlock(addressLines(order.ship))}
-      ${order.notes ? P(`<strong style="color:#16181D;">Your notes:</strong> ${escapeHtml(order.notes)}`) : ""}
-      ${button(`${SITE_URL}/orders/${order.id}`, "View your order")}
-      ${P(`<span style="font-size:13px;color:#6B7280;">Need to change something? Reply to this email and we will pick it up.</span>`)}
+      ${itemsTable(order.items, totals, locale)}
+      ${addressBlock(addressLines(order.ship), locale)}
+      ${order.notes ? P(`<strong style="color:#16181D;">${h("notesLabel")}</strong> ${escapeHtml(order.notes)}`) : ""}
+      ${button(`${SITE_URL}/orders/${order.id}`, t("viewOrder"), locale)}
+      ${P(`<span style="font-size:13px;color:#6B7280;">${h("replyHint")}</span>`)}
     `,
   });
 
+  // English keeps its column alignment; other scripts don't align with spaces.
+  const sum = (label: string, width: number) => (locale === "en" ? label.padEnd(width) : label);
   const text = [
-    `Order ${order.reference} received`,
+    t("buyerHeading", ref),
     ``,
-    `Thanks, ${order.buyerName}. Your order is recorded and reserved.`,
+    t("buyerThanks", { name: order.buyerName }),
     ``,
-    `CARD PAYMENTS ARE TEMPORARILY UNAVAILABLE`,
-    `Our payment gateway is being reconnected, so nothing has been charged and no`,
-    `card details were stored. A member of our team will contact you shortly to`,
-    `confirm the order and arrange payment.`,
+    t("gatewayTitleText"),
+    t("gatewayText"),
     ``,
-    order.paymentMethod === "net30"
-      ? `You asked us to invoice you on Net 30 terms (subject to account approval).`
-      : `You asked us to contact you to arrange payment.`,
+    order.paymentMethod === "net30" ? t("askedNet30Line") : t("askedContactLine"),
     ``,
-    `Items:`,
-    ...order.items.map((i) => `  ${i.quantity} x ${i.name} — ${formatAmount(i.priceCents * i.quantity, cur(order))}`),
+    t("itemsText"),
+    ...itemLines(order.items, order, locale),
     ``,
-    `Subtotal ${formatAmount(order.subtotalCents, cur(order))}`,
-    `Shipping ${formatAmount(order.shippingCents, cur(order))}`,
-    `Tax      ${formatAmount(order.taxCents, cur(order))}`,
-    `Total    ${formatAmount(order.totalCents, cur(order))} ${cur(order)}`,
+    `${sum(l("subtotal"), 8)} ${formatAmount(order.subtotalCents, cur(order))}`,
+    `${sum(l("shipping"), 8)} ${formatAmount(order.shippingCents, cur(order))}`,
+    `${sum(l("tax"), 8)} ${formatAmount(order.taxCents, cur(order))}`,
+    `${sum(l("total"), 8)} ${formatAmount(order.totalCents, cur(order))} ${cur(order)}`,
     ``,
-    `Ship to: ${addressLines(order.ship).filter(Boolean).join(", ")}`,
+    t("shipToText", { address: addressLines(order.ship).filter(Boolean).join(", ") }),
     ``,
-    `View your order: ${SITE_URL}/orders/${order.id}`,
+    t("viewOrderText", { link: `${SITE_URL}/orders/${order.id}` }),
   ].join("\n");
 
-  await sendMailSafe({ to: order.buyerEmail, subject: `HubWeld order ${order.reference} received`, html, text });
+  await sendMailSafe({ to: order.buyerEmail, subject: t("buyerSubject", ref), html, text });
 }
 
-/** To the team: somebody has to make the promised call. */
+/** To the team, always in English: somebody has to make the promised call. */
 export async function sendOrderAlertToOps(order: OrderForEmail) {
   const to = opsAddress();
   if (!to) {
@@ -157,7 +166,7 @@ export async function sendOrderAlertToOps(order: OrderForEmail) {
     ``,
     `${order.buyerName} <${order.buyerEmail}>${order.ship.phone ? ` — ${order.ship.phone}` : ""}`,
     ``,
-    ...order.items.map((i) => `  ${i.quantity} x ${i.name} — ${formatAmount(i.priceCents * i.quantity, cur(order))}`),
+    ...itemLines(order.items, order, "en"),
     ``,
     `Total ${formatAmount(order.totalCents, cur(order))} ${cur(order)}`,
     `Ship to: ${addressLines(order.ship).filter(Boolean).join(", ")}`,
@@ -176,38 +185,43 @@ export async function sendOrderAlertToOps(order: OrderForEmail) {
   });
 }
 
-/** To each supplier: only their own line items. */
+/** To each supplier, in the recipient's language: only their own line items. */
 export async function sendOrderAlertToSupplier(
   order: OrderForEmail,
-  supplier: { email: string; name: string; items: LineItem[] }
+  supplier: { email: string; name: string; items: LineItem[]; locale?: Locale }
 ) {
   if (!supplier.email) return;
+  const locale = supplier.locale ?? DEFAULT_LOCALE;
+  const t = textT(orderEmails, locale);
+  const h = htmlT(orderEmails, locale);
+  const ref = { ref: order.reference };
 
   const html = layout({
-    preheader: `Order ${order.reference} includes ${supplier.items.length} of your item(s).`,
-    heading: `New order ${order.reference}`,
+    locale,
+    preheader: t("supplierPreheader", { ...ref, n: supplier.items.length }),
+    heading: t("supplierHeading", ref),
     body: `
-      ${P(`${escapeHtml(supplier.name)} — an order has come in that includes your items.`)}
-      ${notice("Do not ship yet", "Payment is being arranged directly with the buyer while our gateway is reconnected. We will confirm before you dispatch.")}
-      ${itemsTable(supplier.items)}
-      ${addressBlock(addressLines(order.ship))}
-      ${button(`${SITE_URL}/dashboard/supplier/orders/${order.id}`, "Open order")}
+      ${P(h("supplierLead", { name: supplier.name }))}
+      ${notice(t("doNotShipTitle"), t("doNotShipBody"), locale)}
+      ${itemsTable(supplier.items, undefined, locale)}
+      ${addressBlock(addressLines(order.ship), locale)}
+      ${button(`${SITE_URL}/dashboard/supplier/orders/${order.id}`, t("openOrder"), locale)}
     `,
   });
 
   const text = [
-    `New order ${order.reference}`,
+    t("supplierHeading", ref),
     ``,
-    `${supplier.name} — an order has come in that includes your items.`,
+    t("supplierLead", { name: supplier.name }),
     ``,
-    `DO NOT SHIP YET — payment is being arranged with the buyer directly.`,
+    t("doNotShipText"),
     ``,
-    ...supplier.items.map((i) => `  ${i.quantity} x ${i.name} — ${formatAmount(i.priceCents * i.quantity, cur(order))}`),
+    ...itemLines(supplier.items, order, locale),
     ``,
-    `Ship to: ${addressLines(order.ship).filter(Boolean).join(", ")}`,
+    t("shipToText", { address: addressLines(order.ship).filter(Boolean).join(", ") }),
     ``,
     `${SITE_URL}/dashboard/supplier/orders/${order.id}`,
   ].join("\n");
 
-  await sendMailSafe({ to: supplier.email, subject: `HubWeld: new order ${order.reference}`, html, text });
+  await sendMailSafe({ to: supplier.email, subject: t("supplierSubject", ref), html, text });
 }

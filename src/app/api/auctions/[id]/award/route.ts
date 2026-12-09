@@ -37,14 +37,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     );
     const winners = await buyerRecipients(r.winnerOrgId, r.winnerId);
     push(winners, "You won the lot", r.title, params.id);
-    await email(
-      winners,
-      `You won: ${r.title}`,
-      "Your bid won",
-      [`The seller accepted your bid on "${r.title}".`, "Confirm the delivery details within 3 days so HubWeld can invoice the order."],
-      `/orders/${r.orderId}`,
-      "Confirm delivery details"
-    );
+    await email(winners, { kind: "won", title: r.title }, `/orders/${r.orderId}`);
     push(r.loserIds, "Lot sold to another bidder", r.title, params.id);
     return NextResponse.json({ orderId: r.orderId });
   } catch (e) {

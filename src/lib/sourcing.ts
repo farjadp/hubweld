@@ -4,7 +4,10 @@ import { normalisePart } from "@/lib/parts";
 import { memberIdsWithScope } from "@/lib/org";
 import { notifyUsers } from "@/lib/push";
 import { sendMailSafe } from "@/lib/email";
-import { button, escapeHtml, layout } from "@/lib/email-templates";
+import { asLocale, button, htmlT, layout, strong, textT } from "@/lib/email-templates";
+import type { Locale } from "@/lib/i18n/config";
+import { formatDate } from "@/lib/i18n/translate";
+import { sourcingEmails } from "@/lib/i18n/messages/emails";
 import { SITE_URL } from "@/lib/site";
 import { ANONYMISE_SUPPLIERS, RequestError, type RequestInput } from "@/lib/requests";
 
@@ -131,25 +134,32 @@ export async function notifyInvited(request: { id: string; number: string | null
     body: request.title,
     data: { type: "request", requestId: request.id },
   });
-  const users = await prisma.user.findMany({ where: { id: { in: sellers } }, select: { email: true } });
+  const users = await prisma.user.findMany({ where: { id: { in: sellers } }, select: { email: true, locale: true } });
   const link = `${SITE_URL}/requests/${request.id}`;
-  const closes = request.closesAt.toLocaleDateString("en-CA", { month: "long", day: "numeric" });
-  await Promise.all(
-    users.map((u) =>
-      sendMailSafe({
-        to: u.email,
-        subject: `Invitation to quote: ${label}`,
-        html: layout({
-          preheader: request.title,
-          heading: "You're invited to quote",
-          body: `<p style="margin:0 0 12px 0;">A buyer asked your company to quote on <strong>${escapeHtml(request.title)}</strong> (${escapeHtml(label)}).</p>
-            <p style="margin:0;">Quotes close ${escapeHtml(closes)}. If you can't help, decline with a reason so the buyer can move on.</p>
-            ${button(link, "Open the request")}`,
-        }),
-        text: `A buyer asked your company to quote on ${request.title} (${label}). Quotes close ${closes}.\n\n${link}`,
-      })
-    )
-  );
+  // Built once per language, then sent to each seller separately (addresses stay private).
+  const byLocale = new Map<Locale, { subject: string; html: string; text: string }>();
+  const render = (locale: Locale) => {
+    const cached = byLocale.get(locale);
+    if (cached) return cached;
+    const t = textT(sourcingEmails, locale);
+    const h = htmlT(sourcingEmails, locale);
+    const closes = formatDate(request.closesAt, locale, { month: "long", day: "numeric" });
+    const mail = {
+      subject: t("inviteSubject", { label }),
+      html: layout({
+        locale,
+        preheader: request.title,
+        heading: t("inviteHeading"),
+        body: `<p style="margin:0 0 12px 0;">${h("inviteLead", { label }, { title: strong(request.title, locale) })}</p>
+            <p style="margin:0;">${h("inviteCloses", { date: closes })}</p>
+            ${button(link, t("openRequest"), locale)}`,
+      }),
+      text: `${t("inviteLead", { title: request.title, label })} ${t("inviteClosesShort", { date: closes })}\n\n${link}`,
+    };
+    byLocale.set(locale, mail);
+    return mail;
+  };
+  await Promise.all(users.map((u) => sendMailSafe({ to: u.email, ...render(asLocale(u.locale)) })));
 }
 
 /** The request condition a listing's condition falls under. */

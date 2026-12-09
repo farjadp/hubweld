@@ -9,6 +9,7 @@ import { common } from "@/lib/i18n/messages/common";
 import { requestForm } from "@/lib/i18n/messages/requests-form";
 import { enumLabel } from "./format";
 import { emptyItem, type FormItem as Item, type RequestFormValues } from "./form-values";
+import { localizeError } from "@/lib/i18n/errors";
 
 export type { RequestFormValues } from "./form-values";
 
@@ -43,7 +44,7 @@ export default function RequestForm({ initial, requestId, maxItems = MAX_ITEMS }
         fd.append("kind", "image");
         const res = await fetch("/api/profile/upload", { method: "POST", body: fd });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || t("uploadFailed"));
+        if (!res.ok) throw new Error(data.error ? localizeError(data.error, locale) : t("uploadFailed"));
         urls.push(data.url);
       }
       set("photos", [...v.photos, ...urls]);

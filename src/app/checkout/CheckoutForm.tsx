@@ -5,9 +5,10 @@ import { formatAmount } from "@/lib/money";
 import { cartTotals } from "@/lib/totals";
 import type { CartQuote } from "@/lib/order-pricing";
 import { errorMessage } from "@/lib/api";
-import { useT } from "@/lib/i18n/client";
+import { useLocale, useT } from "@/lib/i18n/client";
 import { cart } from "@/lib/i18n/messages/cart";
 import { common } from "@/lib/i18n/messages/common";
+import { localizeError } from "@/lib/i18n/errors";
 
 type Item = { id: string; name: string; priceCents: number; quantity: number; imageUrl: string };
 
@@ -35,6 +36,7 @@ export default function CheckoutForm({
   const router = useRouter();
   const t = useT(cart);
   const tc = useT(common);
+  const locale = useLocale();
   // Start from the company's default address when it has one.
   const start = addresses.find((a) => a.isDefault) ?? addresses[0];
   const [form, setForm] = useState({
@@ -78,7 +80,7 @@ export default function CheckoutForm({
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
-        throw new Error(d.error || t("placeFailed"));
+        throw new Error(d.error ? localizeError(d.error, locale) : t("placeFailed"));
       }
       const data = await res.json();
       router.push(`/orders/${data.id}?success=1`);
@@ -181,7 +183,7 @@ export default function CheckoutForm({
           </label>
         )}
         {option && !option.ok && (
-          <p role="alert" className="mb-3 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">{option.error}</p>
+          <p role="alert" className="mb-3 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">{localizeError(option.error, locale)}</p>
         )}
         <ul className="mb-3 space-y-2 text-sm">
           {items.map((i) => (

@@ -9,7 +9,8 @@ import CartItems from "./CartItems";
 import AskForQuotes from "./AskForQuotes";
 import { actingOrg, hasScope } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
-import { getT } from "@/lib/i18n/server";
+import { getLocale, getT } from "@/lib/i18n/server";
+import { localizeError } from "@/lib/i18n/errors";
 import { cart as cartMsgs } from "@/lib/i18n/messages/cart";
 import { common } from "@/lib/i18n/messages/common";
 
@@ -55,7 +56,7 @@ export default async function CartPage() {
           <CartItems initial={items} currency={currency} />
           <aside className="card h-fit sticky top-24">
             <h3 className="mb-3 font-bold">{t("orderSummary")}</h3>
-            {quote && !quote.ok && <p role="alert" className="mb-2 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">{quote.error}</p>}
+            {quote && !quote.ok && <p role="alert" className="mb-2 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">{localizeError(quote.error, getLocale())}</p>}
             <Row label={tc("subtotal")} value={formatCents(totals.subtotalCents)} />
             <Row label={totals.shippingCents === 0 ? t("shippingFree") : t("shippingEst")} value={formatCents(totals.shippingCents)} />
             {/* No shipping address yet, so there is no province to tax against. */}

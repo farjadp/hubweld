@@ -10,6 +10,7 @@ import { common } from "@/lib/i18n/messages/common";
 import { bomWizard } from "@/lib/i18n/messages/requests-form";
 import { enumLabel } from "../../format";
 import type { BomMatch } from "@/lib/sourcing";
+import { localizeError } from "@/lib/i18n/errors";
 
 type Line = {
   row: number;
@@ -81,7 +82,7 @@ export default function BomWizard({
       fd.append("file", file);
       const res = await fetch("/api/requests/bom/parse", { method: "POST", body: fd });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(d.error || t("fileError"));
+      if (!res.ok) throw new Error(d.error ? localizeError(d.error, locale) : t("fileError"));
       loaded(d);
     } catch (e) {
       setErr(errorMessage(e, t("fileError")));
@@ -206,7 +207,7 @@ export default function BomWizard({
                 <td className="px-3 py-2">
                   <div className="font-mono font-semibold">{l.partNumber || "—"}</div>
                   <div className="text-xs text-slate-500">{[l.brand, l.description].filter(Boolean).join(" · ")}</div>
-                  {l.error && <div className="text-xs font-semibold text-amber-800">{l.error}</div>}
+                  {l.error && <div className="text-xs font-semibold text-amber-800">{localizeError(l.error, locale)}</div>}
                 </td>
                 <td className="px-3 py-2 text-end font-mono">{l.quantity || "—"}</td>
                 <td className="px-3 py-2">

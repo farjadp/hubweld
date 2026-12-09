@@ -46,7 +46,7 @@ export async function GET(request: Request) {
     const sellers = await sellerIds(a.sellerOrgId);
     const n = a.bids.length;
     push(sellers, "Bidding closed", `${a.title}: ${n} bid${n === 1 ? "" : "s"}, award by ${deadline}`, a.id);
-    await email(sellers, `Bidding closed: ${a.title}`, "Your lot has closed", [`"${a.title}" closed with ${n} bid${n === 1 ? "" : "s"}.`, n ? `Choose a winner by ${deadline}, or the lot ends unsold and reserved stock returns.` : "Nobody bid. You can list it again with a lower opening bid."], `/auctions/${a.id}`, "See the bids");
+    await email(sellers, { kind: "closed", title: a.title, bids: n, awardDeadline: a.awardDeadline }, `/auctions/${a.id}`);
     push(a.bids.map((b) => b.bidderId), "Bidding closed", `${a.title}: the seller is deciding`, a.id);
   }
 

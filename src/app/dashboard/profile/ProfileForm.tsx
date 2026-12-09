@@ -4,9 +4,10 @@ import { useRouter } from "next/navigation";
 import { Upload, Loader2, X, FileText, ImagePlus, User } from "lucide-react";
 import MultiSelect from "./MultiSelect";
 import { COUNTRIES, LANGUAGES } from "@/lib/locations";
-import { useT } from "@/lib/i18n/client";
+import { useLocale, useT } from "@/lib/i18n/client";
 import { welderProfile } from "@/lib/i18n/messages/dashboard";
 import { common } from "@/lib/i18n/messages/common";
+import { localizeError } from "@/lib/i18n/errors";
 
 type Initial = {
   bio: string; skills: string; certifications: string; serviceArea: string;
@@ -21,6 +22,7 @@ export default function ProfileForm({ initial }: { initial: Initial }) {
   const router = useRouter();
   const t = useT(welderProfile);
   const tc = useT(common);
+  const locale = useLocale();
   const [form, setForm] = useState({
     bio: initial.bio, skills: initial.skills, certifications: initial.certifications,
     serviceArea: initial.serviceArea,
@@ -52,7 +54,7 @@ export default function ProfileForm({ initial }: { initial: Initial }) {
     fd.append("kind", kind);
     const res = await fetch("/api/profile/upload", { method: "POST", body: fd });
     setUploading(null);
-    if (!res.ok) { const d = await res.json().catch(() => ({})); setErr(d.error || t("uploadFailed")); return null; }
+    if (!res.ok) { const d = await res.json().catch(() => ({})); setErr(d.error ? localizeError(d.error, locale) : t("uploadFailed")); return null; }
     const { url } = await res.json();
     return url;
   }
@@ -96,7 +98,7 @@ export default function ProfileForm({ initial }: { initial: Initial }) {
     });
     setLoading(false);
     if (res.ok) { setMsg(t("profileSaved")); router.refresh(); }
-    else { const d = await res.json().catch(() => ({})); setErr(d.error || t("saveFailed")); }
+    else { const d = await res.json().catch(() => ({})); setErr(d.error ? localizeError(d.error, locale) : t("saveFailed")); }
   }
 
   return (

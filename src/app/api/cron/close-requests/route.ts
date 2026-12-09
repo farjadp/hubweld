@@ -4,7 +4,8 @@ import { buyerRecipients } from "@/lib/org";
 import { cronAuthorised } from "@/lib/cron";
 import { notifyUsers } from "@/lib/push";
 import { sendMailSafe } from "@/lib/email";
-import { button, escapeHtml, layout } from "@/lib/email-templates";
+import { asLocale, button, htmlT, layout, strong, textT } from "@/lib/email-templates";
+import { sourcingEmails } from "@/lib/i18n/messages/emails";
 import { url } from "@/lib/site";
 import { AWARD_WINDOW_DAYS, cancelRequest } from "@/lib/requests";
 
@@ -32,7 +33,7 @@ export async function GET(request: Request) {
   // 1. Close.
   const toClose = await prisma.request.findMany({
     where: { status: "OPEN", closesAt: { lte: now } },
-    select: { id: true, title: true, buyerId: true, buyerOrgId: true, buyer: { select: { email: true, name: true } }, _count: { select: { quotes: { where: { status: "SUBMITTED" } } } } },
+    select: { id: true, title: true, buyerId: true, buyerOrgId: true, buyer: { select: { email: true, name: true, locale: true } }, _count: { select: { quotes: { where: { status: "SUBMITTED" } } } } },
     take: 500,
   });
   for (const r of toClose) {
@@ -45,14 +46,20 @@ export async function GET(request: Request) {
       data: { type: "request", requestId: r.id },
     });
     if (n > 0) {
+      const locale = asLocale(r.buyer.locale);
+      const t = textT(sourcingEmails, locale);
+      const h = htmlT(sourcingEmails, locale);
+      const one = n === 1;
+      const link = url(`/requests/${r.id}`);
       await sendMailSafe({
         to: r.buyer.email,
-        subject: `${n} quote${n === 1 ? "" : "s"} for "${r.title}"`,
-        text: `Suppliers sent ${n} quote${n === 1 ? "" : "s"} for "${r.title}". Compare them and award one within ${AWARD_WINDOW_DAYS} days: ${url(`/requests/${r.id}`)}`,
+        subject: t(one ? "closedSubjectOne" : "closedSubjectMany", { n, title: r.title }),
+        text: t(one ? "closedTextOne" : "closedTextMany", { n, title: r.title, days: AWARD_WINDOW_DAYS, link }),
         html: layout({
-          preheader: `Your request has closed with ${n} quote${n === 1 ? "" : "s"}.`,
-          heading: "Your request has closed",
-          body: `<p style="margin:0 0 14px 0;">${escapeHtml(r.buyer.name)}, suppliers sent ${n} quote${n === 1 ? "" : "s"} for <strong>${escapeHtml(r.title)}</strong>. Compare them side by side and award one within ${AWARD_WINDOW_DAYS} days; after that the request is cancelled.</p>${button(url(`/requests/${r.id}`), "Compare quotes")}`,
+          locale,
+          preheader: t(one ? "closedPreheaderOne" : "closedPreheaderMany", { n }),
+          heading: t("closedHeading"),
+          body: `<p style="margin:0 0 14px 0;">${h(one ? "closedBodyOne" : "closedBodyMany", { name: r.buyer.name, n, days: AWARD_WINDOW_DAYS }, { title: strong(r.title, locale) })}</p>${button(link, t("compareQuotes"), locale)}`,
         }),
       });
     }

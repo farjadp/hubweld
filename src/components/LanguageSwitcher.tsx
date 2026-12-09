@@ -20,6 +20,8 @@ export function LanguageSwitcher() {
     // Flip direction at once so the page does not sit mirrored the wrong way while it refreshes.
     document.documentElement.lang = next;
     document.documentElement.dir = next === "fa" ? "rtl" : "ltr";
+    // Remember it on the account too (for emails); signed-out visitors just get a 401.
+    fetch("/api/me/locale", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ locale: next }) }).catch(() => {});
     startTransition(() => router.refresh());
   }
 
