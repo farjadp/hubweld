@@ -10,6 +10,7 @@ export function closesIn(closesAt: Date | string, now: Date = new Date()): strin
 
 export const STATUS_LABEL: Record<string, string> = {
   OPEN: "Open",
+  PARTIALLY_AWARDED: "Partly awarded",
   CLOSED: "Closed, awaiting decision",
   AWARDED: "Awarded",
   CANCELLED: "Cancelled",
@@ -17,6 +18,7 @@ export const STATUS_LABEL: Record<string, string> = {
 
 export const STATUS_STYLE: Record<string, string> = {
   OPEN: "bg-blue-600/15 text-blue-700",
+  PARTIALLY_AWARDED: "bg-teal-600/15 text-teal-700",
   CLOSED: "bg-amber-600/15 text-amber-700",
   AWARDED: "bg-green-600/15 text-green-700",
   CANCELLED: "bg-slate-100 text-slate-500",

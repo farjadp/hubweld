@@ -24,6 +24,7 @@ import {
 import { closesIn, QUOTE_STATUS_LABEL, STATUS_LABEL, STATUS_STYLE } from "../format";
 import QuoteForm from "./QuoteForm";
 import AwardButton from "./AwardButton";
+import QuoteThread from "./QuoteThread";
 import RequestActions from "./RequestActions";
 import { DeclineForm, OpenToAllButton } from "./InviteActions";
 import { markInviteViewed } from "@/lib/sourcing";
@@ -48,8 +49,9 @@ export default async function RequestPage({ params }: { params: { id: string } }
 
   const { isBuyer, isAdmin, isSupplier, myQuoteId } = view.viewer;
   const owner = isBuyer || isAdmin;
-  const open = view.status === "OPEN";
-  const awardable = view.status === "OPEN" || view.status === "CLOSED";
+  // A partly awarded request takes quotes on its open lines until the close.
+  const open = view.status === "OPEN" || (view.status === "PARTIALLY_AWARDED" && new Date(view.closesAt) > new Date());
+  const awardable = view.status === "OPEN" || view.status === "CLOSED" || view.status === "PARTIALLY_AWARDED";
   const myQuote = view.quotes.find((q) => q.id === myQuoteId) ?? null;
   const myRaw = r.quotes.find((q) => q.id === myQuoteId) ?? null;
 
@@ -181,9 +183,16 @@ export default async function RequestPage({ params }: { params: { id: string } }
           <section className="card">
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="font-bold">Quotes ({comparable.length})</h2>
-              {comparable.length > 0 && !isAdmin && view.status !== "AWARDED" && (
-                <span className="text-xs text-slate-500">Supplier names are shown once you accept a quote.</span>
-              )}
+              <div className="flex flex-wrap items-baseline gap-3">
+                {comparable.length > 0 && !isAdmin && view.status !== "AWARDED" && (
+                  <span className="text-xs text-slate-500">Supplier names are shown once you accept a quote.</span>
+                )}
+                {comparable.length > 0 && (
+                  <Link href={`/requests/${view.id}/compare`} className="text-sm font-semibold text-brand hover:underline">
+                    {awardable ? "Compare and award by line →" : "Compare by line →"}
+                  </Link>
+                )}
+              </div>
             </div>
             {comparable.length === 0 ? (
               <p className="text-sm text-slate-500">{open ? "No quotes yet. Suppliers are notified as the request goes up." : "No supplier quoted on this request."}</p>
@@ -251,7 +260,7 @@ export default async function RequestPage({ params }: { params: { id: string } }
                         <td />
                         {comparable.map((q) => (
                           <td key={q.id} className="px-3 pt-3">
-                            {q.status === "SUBMITTED" && new Date(q.validUntil) > new Date() && !org.buyerApproved && !isAdmin ? (
+                            {view.status === "PARTIALLY_AWARDED" ? null : q.status === "SUBMITTED" && new Date(q.validUntil) > new Date() && !org.buyerApproved && !isAdmin ? (
                               <span className="text-xs text-slate-500">Your company is awaiting approval to buy</span>
                             ) : q.status === "SUBMITTED" && new Date(q.validUntil) > new Date() ? (
                               <AwardButton requestId={view.id} quoteId={q.id} label={q.label} goodsCents={q.subtotalCents} freightCents={q.shippingCents} currency={q.currency} defaults={shipDefaults} />
@@ -266,7 +275,34 @@ export default async function RequestPage({ params }: { params: { id: string } }
                 </table>
               </div>
             )}
-            {view.status === "AWARDED" && view.orderId && (
+            {comparable.length > 0 && (
+              <ul className="mt-4 space-y-2 border-t border-slate-100 pt-3">
+                {comparable.map((q) => (
+                  <li key={q.id} className="space-y-1 text-sm">
+                    <div className="flex flex-wrap items-baseline gap-x-3">
+                      <span className="font-semibold">{q.label}</span>
+                      {q.revision > 1 && (
+                        <span className="text-xs text-slate-500">
+                          Revision {q.revision} · earlier:{" "}
+                          {q.revisions.map((v) => `rev ${v.revision} ${formatAmount(v.totalCents, asCurrency(q.currency))}, ${v.leadTimeDays} d`).join(" · ")}
+                        </span>
+                      )}
+                    </div>
+                    {isBuyer && (
+                      <QuoteThread
+                        requestId={view.id}
+                        quoteId={q.id}
+                        label={q.label}
+                        count={q.messageCount}
+                        canAskRevision={open && q.status === "SUBMITTED"}
+                        revisionRequested={q.revisionRequested}
+                      />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {(view.status === "AWARDED" || view.status === "PARTIALLY_AWARDED") && view.orderId && (
               <Link href={isAdmin ? `/admin/orders/${view.orderId}` : `/orders/${view.orderId}`} className="mt-4 inline-block text-sm font-semibold text-brand hover:underline">
                 View the order →
               </Link>
@@ -283,12 +319,22 @@ export default async function RequestPage({ params }: { params: { id: string } }
             commissionBps={feeRates().requestBps}
             existing={
               myRaw && myQuote && (myRaw.status === "SUBMITTED" || myRaw.status === "WITHDRAWN")
-                ? { currency: myQuote.currency, shippingCents: myQuote.shippingCents, leadTimeDays: myQuote.leadTimeDays, validUntil: myQuote.validUntil, note: myQuote.note, status: myRaw.status, lines: myQuote.lines }
+                ? { currency: myQuote.currency, shippingCents: myQuote.shippingCents, leadTimeDays: myQuote.leadTimeDays, validUntil: myQuote.validUntil, note: myQuote.note, status: myRaw.status, allowPartial: myQuote.allowPartial, lines: myQuote.lines }
                 : myRaw && myRaw.status === "WITHDRAWN"
                   ? { currency: myRaw.currency, shippingCents: myRaw.shippingCents, leadTimeDays: myRaw.leadTimeDays, validUntil: myRaw.validUntil.toISOString(), note: myRaw.note, status: myRaw.status, lines: myRaw.lines }
                   : null
             }
           />
+        )}
+        {isSupplier && myQuote && (
+          <section className="card space-y-2 text-sm">
+            {myQuote.revisionRequested && (
+              <p className="rounded-sm border border-amber-500/40 bg-amber-50 px-3 py-2 text-amber-900">
+                The buyer asked you to revise this quote. Change it above and submit; they see the earlier version too.
+              </p>
+            )}
+            <QuoteThread requestId={view.id} quoteId={myQuote.id} label="the buyer" count={myQuote.messageCount} />
+          </section>
         )}
         {isSupplier && open && !mayQuote && (
           <div className="rounded-sm border border-amber-500/40 bg-amber-50 px-4 py-3 text-sm text-amber-900">

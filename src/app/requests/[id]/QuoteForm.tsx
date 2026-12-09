@@ -9,8 +9,11 @@ import { CONDITION_LABEL, QUOTE_VALID_AFTER_CLOSE_DAYS, type Condition } from "@
 import { dateInputValue, toCents } from "../format";
 
 type Item = { id: string; description: string; brand: string; partNumber: string; quantity: number; conditions: Condition[] };
-type ExistingLine = { requestItemId: string; quantity: number; unitPriceCents: number; condition: string; brand: string; partNumber: string; isSubstitute: boolean };
-type Line = { include: boolean; quantity: string; price: string; condition: Condition; brand: string; partNumber: string; isSubstitute: boolean };
+type ExistingLine = {
+  requestItemId: string; quantity: number; unitPriceCents: number; condition: string; brand: string; partNumber: string; isSubstitute: boolean;
+  leadTimeDays?: number | null; countryOfOrigin?: string;
+};
+type Line = { include: boolean; quantity: string; price: string; condition: Condition; brand: string; partNumber: string; isSubstitute: boolean; lead: string; origin: string };
 
 /**
  * A supplier's quote: price what you can of each item, add freight and lead
@@ -24,7 +27,7 @@ export default function QuoteForm({
   acceptSubstitute: boolean;
   closesAt: string;
   commissionBps: number;
-  existing: null | { currency?: string; shippingCents: number; leadTimeDays: number; validUntil: string; note: string; status: string; lines: ExistingLine[] };
+  existing: null | { currency?: string; shippingCents: number; leadTimeDays: number; validUntil: string; note: string; status: string; allowPartial?: boolean; lines: ExistingLine[] };
 }) {
   const router = useRouter();
   const minValid = new Date(new Date(closesAt).getTime() + QUOTE_VALID_AFTER_CLOSE_DAYS * 86_400_000);
@@ -39,6 +42,9 @@ export default function QuoteForm({
         brand: e?.brand ?? it.brand,
         partNumber: e?.partNumber ?? it.partNumber,
         isSubstitute: e?.isSubstitute ?? false,
+        // Blank: the quote's lead time.
+        lead: e?.leadTimeDays != null && e.leadTimeDays !== existing?.leadTimeDays ? String(e.leadTimeDays) : "",
+        origin: e?.countryOfOrigin ?? "",
       };
     })
   );
@@ -52,6 +58,7 @@ export default function QuoteForm({
     existing ? dateInputValue(new Date(existing.validUntil)) : dateInputValue(new Date(minValid.getTime() + 7 * 86_400_000))
   );
   const [note, setNote] = useState(existing?.note ?? "");
+  const [allowPartial, setAllowPartial] = useState(existing?.allowPartial ?? true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [saved, setSaved] = useState(false);
@@ -86,7 +93,10 @@ export default function QuoteForm({
           // End of the chosen day, the supplier's own time.
           validUntil: new Date(`${validOn}T23:59`).toISOString(),
           note,
+          allowPartial,
           lines: chosen.map(({ l, item }) => ({
+            leadTimeDays: l.lead.trim() === "" ? null : Number(l.lead),
+            countryOfOrigin: l.origin.trim(),
             requestItemId: item.id,
             quantity: Number(l.quantity),
             unitPriceCents: toCents(l.price)!,
@@ -159,6 +169,14 @@ export default function QuoteForm({
                   <div className="flex items-end text-sm text-slate-600">
                     {formatCents((toCents(l.price) ?? 0) * (Number(l.quantity) || 0))}
                   </div>
+                  <div>
+                    <label className="label" htmlFor={`lt-${i}`}>Lead time, days</label>
+                    <input id={`lt-${i}`} className="input" type="number" min={0} max={365} value={l.lead} onChange={(e) => setLine(i, { lead: e.target.value })} placeholder={`${lead || 0} (quote)`} />
+                  </div>
+                  <div>
+                    <label className="label" htmlFor={`o-${i}`}>Country of origin</label>
+                    <input id={`o-${i}`} className="input" maxLength={60} value={l.origin} onChange={(e) => setLine(i, { origin: e.target.value })} placeholder="Optional" />
+                  </div>
                   {acceptSubstitute && (
                     <label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-4">
                       <input type="checkbox" checked={l.isSubstitute} onChange={(e) => setLine(i, { isSubstitute: e.target.checked })} />
@@ -199,7 +217,7 @@ export default function QuoteForm({
           <input id="freight" className="input" inputMode="decimal" value={freight} onChange={(e) => setFreight(e.target.value)} />
         </div>
         <div>
-          <label className="label" htmlFor="lead">Lead time, days</label>
+          <label className="label" htmlFor="lead">Lead time, days (default for every line)</label>
           <input id="lead" className="input" type="number" min={0} max={365} required value={lead} onChange={(e) => setLead(e.target.value)} />
         </div>
         <div>
@@ -207,6 +225,13 @@ export default function QuoteForm({
           <input id="valid" className="input" type="date" required min={dateInputValue(minValid)} value={validOn} onChange={(e) => setValidOn(e.target.value)} />
         </div>
       </div>
+      <label className="flex items-start gap-2 text-sm text-slate-700">
+        <input type="checkbox" className="mt-1" checked={allowPartial} onChange={(e) => setAllowPartial(e.target.checked)} />
+        <span>
+          The buyer may award only some of these lines
+          <span className="block text-xs text-slate-500">Untick if your prices only hold for the whole set. Freight is charged in full either way.</span>
+        </span>
+      </label>
       <div>
         <label className="label" htmlFor="note">Note to the buyer (optional)</label>
         <textarea id="note" className="input min-h-20" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Stock location, certifications, payment terms you can offer" />

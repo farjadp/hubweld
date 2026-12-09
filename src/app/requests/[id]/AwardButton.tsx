@@ -13,12 +13,16 @@ type Ship = { name: string; company: string; address: string; city: string; regi
  * total the buyer will be invoiced, and creates the order.
  */
 export default function AwardButton({
-  requestId, quoteId, label, goodsCents, freightCents, currency = "CAD", defaults,
+  requestId, quoteId, lineIds, label, goodsCents, freightCents, currency = "CAD", defaults, buttonLabel = "Accept", disabled = false,
 }: {
+  /** Award these quote lines (the compare matrix) instead of the whole quote. */
+  lineIds?: string[];
+  buttonLabel?: string;
+  disabled?: boolean;
   /** The quote currency; the order is invoiced in CAD, converted at award. */
   currency?: string;
   requestId: string;
-  quoteId: string;
+  quoteId?: string;
   label: string;
   goodsCents: number;
   freightCents: number;
@@ -42,7 +46,9 @@ export default function AwardButton({
     setBusy(true);
     setErr("");
     try {
-      const res = await mutate<{ orderId: string }>(`/api/requests/${requestId}/award`, { body: { quoteId, ship, paymentMethod, notes } });
+      const res = await mutate<{ orderId: string }>(`/api/requests/${requestId}/award`, {
+        body: lineIds?.length ? { lines: lineIds.map((quoteLineId) => ({ quoteLineId })), ship, paymentMethod, notes } : { quoteId, ship, paymentMethod, notes },
+      });
       router.push(`/orders/${res.orderId}`);
     } catch (e) {
       setErr(errorMessage(e, "Could not accept this quote"));
@@ -52,16 +58,16 @@ export default function AwardButton({
 
   if (!open) {
     return (
-      <button className="btn-primary w-full text-sm" onClick={() => setOpen(true)}>
-        Accept
+      <button className="btn-primary w-full text-sm" onClick={() => setOpen(true)} disabled={disabled}>
+        {buttonLabel}
       </button>
     );
   }
 
   const field = (k: keyof Ship, title: string, required = false) => (
     <div>
-      <label className="label" htmlFor={`${quoteId}-${k}`}>{title}</label>
-      <input id={`${quoteId}-${k}`} className="input" required={required} value={ship[k]} onChange={(e) => set(k, e.target.value)} />
+      <label className="label" htmlFor={`${quoteId ?? "lines"}-${k}`}>{title}</label>
+      <input id={`${quoteId ?? "lines"}-${k}`} className="input" required={required} value={ship[k]} onChange={(e) => set(k, e.target.value)} />
     </div>
   );
 
@@ -69,8 +75,11 @@ export default function AwardButton({
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-4 sm:items-center" role="dialog" aria-modal="true" aria-label={`Accept ${label}`}>
       <form onSubmit={submit} className="card max-h-[90vh] w-full max-w-xl space-y-4 overflow-y-auto">
         <div>
-          <h2 className="text-lg font-bold">Accept {label}&rsquo;s quote</h2>
-          <p className="text-sm text-slate-600">This places an order. Nothing is charged now: HubWeld calls you, then invoices you. The other quotes are closed.</p>
+          <h2 className="text-lg font-bold">{lineIds?.length ? `Award ${label}` : <>Accept {label}&rsquo;s quote</>}</h2>
+          <p className="text-sm text-slate-600">
+            This places an order. Nothing is charged now: HubWeld calls you, then invoices you.
+            {lineIds?.length ? " Lines you leave out stay open and can be awarded later." : " The other quotes are closed."}
+          </p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           {field("name", "Contact name", true)}
@@ -88,8 +97,8 @@ export default function AwardButton({
           <label className="flex items-center gap-2"><input type="radio" name="pm" checked={paymentMethod === "net30"} onChange={() => setPaymentMethod("net30")} /> Invoice on Net 30 terms (approved accounts)</label>
         </fieldset>
         <div>
-          <label className="label" htmlFor={`${quoteId}-notes`}>Notes (optional)</label>
-          <input id={`${quoteId}-notes`} className="input" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <label className="label" htmlFor={`${quoteId ?? "lines"}-notes`}>Notes (optional)</label>
+          <input id={`${quoteId ?? "lines"}-notes`} className="input" value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
         <dl className="space-y-1 rounded-sm bg-slate-50 p-4 text-sm">
           <div className="flex justify-between"><dt className="text-slate-600">Goods</dt><dd className="font-mono">{formatCents(goodsCents)}</dd></div>
@@ -97,7 +106,7 @@ export default function AwardButton({
           <div className="flex justify-between"><dt className="text-slate-600">{tax.label}</dt><dd className="font-mono">{tax.resolved ? formatCents(taxCents) : "—"}</dd></div>
           <div className="flex justify-between border-t border-slate-200 pt-1 font-bold"><dt>Total, estimate</dt><dd className="font-mono">{formatCents(goodsCents + freightCents + taxCents)}</dd></div>
         </dl>
-        {currency !== "CAD" && <p className="text-xs text-slate-600">This quote is in {currency}. The order is invoiced in CAD, converted when you place it, including a currency conversion fee.</p>}
+        {currency !== "CAD" && !lineIds?.length && <p className="text-xs text-slate-600">This quote is in {currency}. The order is invoiced in CAD, converted when you place it, including a currency conversion fee.</p>}
         {err && <p className="text-sm text-brand" role="alert">{err}</p>}
         <div className="flex gap-2">
           <button className="btn-primary" disabled={busy}>{busy ? "Placing order…" : "Place order"}</button>

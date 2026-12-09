@@ -70,6 +70,24 @@ export async function GET(request: Request) {
     notifyUsers(await buyerRecipients(r.buyerOrgId, r.buyerId), { title: `Cancelled: ${r.title}`, body: `Nothing was awarded within ${AWARD_WINDOW_DAYS} days.`, data: { type: "request", requestId: r.id } });
   }
 
+  // 2b. A partly awarded request whose award window has ended is done: the
+  // lines left over were not awarded, and their open quotes close.
+  const toFinish = await prisma.request.findMany({
+    where: { status: "PARTIALLY_AWARDED", closesAt: { lte: new Date(now.getTime() - AWARD_WINDOW_DAYS * DAY) } },
+    select: { id: true, title: true },
+    take: 500,
+  });
+  for (const r of toFinish) {
+    const suppliers = await prisma.$transaction(async (tx) => {
+      const { count } = await tx.request.updateMany({ where: { id: r.id, status: "PARTIALLY_AWARDED" }, data: { status: "AWARDED" } });
+      if (count === 0) return [];
+      const open = await tx.quote.findMany({ where: { requestId: r.id, status: "SUBMITTED" }, select: { supplierId: true } });
+      await tx.quote.updateMany({ where: { requestId: r.id, status: "SUBMITTED" }, data: { status: "REJECTED" } });
+      return open.map((q) => q.supplierId);
+    });
+    notifyUsers(suppliers, { title: r.title, body: "The buyer did not award your lines, so your quote is closed.", data: { type: "request", requestId: r.id } });
+  }
+
   // 3. Nudge.
   const quiet = await prisma.request.findMany({
     where: {
@@ -88,5 +106,5 @@ export async function GET(request: Request) {
     });
   }
 
-  return NextResponse.json({ closed: toClose.length, expired: toExpire.length, nudged: quiet.length });
+  return NextResponse.json({ closed: toClose.length, expired: toExpire.length, finished: toFinish.length, nudged: quiet.length });
 }

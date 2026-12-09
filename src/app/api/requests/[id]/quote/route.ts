@@ -70,9 +70,13 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
     partNumber: l.partNumber,
     isSubstitute: l.isSubstitute,
     productId: l.productId ?? null,
+    leadTimeDays: l.leadTimeDays ?? null,
+    countryOfOrigin: l.countryOfOrigin,
   }));
+  // The quote's lead time is its slowest line.
+  const leadTimeDays = Math.max(q.leadTimeDays, ...lines.map((l) => l.leadTimeDays ?? 0));
 
-  let result: { id: string; revised: boolean } | null;
+  let result: { id: string; revised: boolean; before: number | null } | null;
   try {
     result = await prisma.$transaction(async (tx) => {
       // Re-read inside the transaction: the request may have closed or been awarded meanwhile.
@@ -84,7 +88,8 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
       const data = {
         currency,
         shippingCents: q.shippingCents,
-        leadTimeDays: q.leadTimeDays,
+        leadTimeDays,
+        allowPartial: q.allowPartial,
         validUntil: q.validUntil,
         note: q.note,
         subtotalCents,
@@ -93,14 +98,33 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
       // An invited organization that quotes (even after declining) is QUOTED.
       await tx.requestInvite.updateMany({ where: { requestId: r.id, supplierOrgId: org.orgId }, data: { status: "QUOTED", declineReason: "", declineNote: "" } });
       if (existing) {
+        // Keep what the buyer saw: a submitted quote that changes is snapshotted first.
+        const wasLive = existing.status === "SUBMITTED";
+        if (wasLive) {
+          const old = await tx.quoteLine.findMany({ where: { quoteId: existing.id } });
+          await tx.quoteRevision.create({
+            data: {
+              quoteId: existing.id,
+              revision: existing.revision,
+              snapshot: JSON.stringify({
+                currency: existing.currency, shippingCents: existing.shippingCents, leadTimeDays: existing.leadTimeDays,
+                validUntil: existing.validUntil, note: existing.note, subtotalCents: existing.subtotalCents, allowPartial: existing.allowPartial,
+                lines: old.map((l) => ({ requestItemId: l.requestItemId, quantity: l.quantity, unitPriceCents: l.unitPriceCents, condition: l.condition, brand: l.brand, partNumber: l.partNumber, isSubstitute: l.isSubstitute, leadTimeDays: l.leadTimeDays, countryOfOrigin: l.countryOfOrigin })),
+              }),
+            },
+          });
+        }
         await tx.quoteLine.deleteMany({ where: { quoteId: existing.id } });
-        await tx.quote.update({ where: { id: existing.id }, data: { ...data, lines: { create: lines } } });
-        return { id: existing.id, revised: true };
+        await tx.quote.update({
+          where: { id: existing.id },
+          data: { ...data, revision: wasLive ? existing.revision + 1 : existing.revision, revisionRequestedAt: null, lines: { create: lines } },
+        });
+        return { id: existing.id, revised: wasLive, before: wasLive ? existing.subtotalCents + existing.shippingCents : null };
       }
       const created = await tx.quote.create({
         data: { ...data, requestId: r.id, supplierId: me.id, supplierOrgId: org.orgId, lines: { create: lines } },
       });
-      return { id: created.id, revised: false };
+      return { id: created.id, revised: false, before: null };
     });
   } catch (e) {
     // (requestId, supplierId) is still unique: this person already quoted the
@@ -112,9 +136,11 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
   }
   if (!result) return NextResponse.json({ error: "Request is closed" }, { status: 400 });
 
+  const now = subtotalCents + q.shippingCents;
+  const change = result.before ? Math.round(((now - result.before) / result.before) * 1000) / 10 : null;
   notifyUsers(await buyerRecipients(r.buyerOrgId, r.buyerId), {
-    title: result.revised ? `Quote revised: ${r.title}` : `New quote: ${r.title}`,
-    body: `${formatAmount(subtotalCents + q.shippingCents, currency)} incl. freight · ${q.leadTimeDays} day lead time`,
+    title: result.revised ? `Quote revised${change ? ` (${change > 0 ? "+" : ""}${change}%)` : ""}: ${r.title}` : `New quote: ${r.title}`,
+    body: `${formatAmount(now, currency)} incl. freight · ${leadTimeDays} day lead time`,
     data: { type: "request", requestId: r.id },
   });
   return NextResponse.json({ id: result.id, subtotalCents });

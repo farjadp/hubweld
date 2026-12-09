@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { notifyUsers } from "@/lib/push";
 import { orderReference } from "@/lib/api-dto";
 import { StockError } from "@/lib/orders";
-import { awardInput, awardQuote, RequestError } from "@/lib/requests";
+import { awardInput, awardLines, awardQuote, awardScope, RequestError } from "@/lib/requests";
 import { CurrencyError, pricingFor } from "@/lib/order-pricing";
 import { FxError } from "@/lib/fx";
 import { asCurrency } from "@/lib/currency";
@@ -29,13 +29,15 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   if (denied) return denied;
   const actor = { id: me.id, role: me.role, buyerOrgId: buyerOrgIdFor(org) };
 
-  // Rates and settings are read before the transaction: the quote's currency,
-  // the order currency and the supplier's payout currency must all be fresh.
-  const quoted = await prisma.quote.findUnique({ where: { id: parsed.data.quoteId }, select: { currency: true, supplierOrgId: true, requestId: true } });
-  if (!quoted || quoted.requestId !== params.id) return NextResponse.json({ error: "Quote not found" }, { status: 404 });
+  if (!parsed.data.quoteId && !parsed.data.lines?.length) return NextResponse.json({ error: "Choose what to award" }, { status: 400 });
+
+  // Rates and settings are read before the transaction: every quote currency,
+  // the order currency and each supplier's payout currency must be fresh.
+  const scope = await awardScope(prisma, params.id, parsed.data);
+  if (!scope) return NextResponse.json({ error: "Quote not found" }, { status: 404 });
   let pricing;
   try {
-    pricing = await pricingFor({ orderCurrency: parsed.data.currency, listCurrencies: [quoted.currency], supplierOrgIds: [quoted.supplierOrgId] });
+    pricing = await pricingFor({ orderCurrency: parsed.data.currency, listCurrencies: scope.currencies, supplierOrgIds: scope.supplierOrgIds });
   } catch (e) {
     if (e instanceof CurrencyError) return NextResponse.json({ error: e.message }, { status: 400 });
     if (e instanceof FxError) return NextResponse.json({ error: e.message }, { status: 503 });
@@ -44,7 +46,11 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
   let result;
   try {
-    result = await prisma.$transaction((tx) => awardQuote(tx, { requestId: params.id, actor, input: parsed.data, pricing }));
+    result = await prisma.$transaction((tx) =>
+      parsed.data.lines?.length
+        ? awardLines(tx, { requestId: params.id, actor, lineIds: scope.lineIds, input: parsed.data, pricing })
+        : awardQuote(tx, { requestId: params.id, actor, input: parsed.data, pricing })
+    );
   } catch (e) {
     if (e instanceof RequestError) return NextResponse.json({ error: e.message }, { status: e.status });
     if (e instanceof StockError) {
@@ -61,11 +67,14 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       buyer: { select: { email: true } },
     },
   });
-  const supplier = await prisma.user.findUniqueOrThrow({
-    where: { id: result.supplierId },
-    select: { email: true, name: true, supplierProfile: { select: { businessName: true } } },
+  const suppliers = await prisma.user.findMany({
+    where: { id: { in: result.winners.map((w) => w.supplierId) } },
+    select: { id: true, email: true, name: true, supplierProfile: { select: { businessName: true } } },
   });
-  const supplierName = supplier.supplierProfile?.businessName || supplier.name;
+  const nameOf = (id: string) => {
+    const u = suppliers.find((x) => x.id === id);
+    return u ? u.supplierProfile?.businessName || u.name : "Supplier";
+  };
   const payload: OrderForEmail = {
     id: order.id,
     reference: orderReference(order.id),
@@ -73,7 +82,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     buyerEmail: order.buyer.email,
     paymentMethod: order.paymentMethod as "contact" | "net30",
     currency: asCurrency(order.currency),
-    items: order.items.map((i) => ({ name: i.nameSnapshot, quantity: i.quantity, priceCents: i.priceCents, supplierId: i.supplierId, supplier: supplierName })),
+    items: order.items.map((i) => ({ name: i.nameSnapshot, quantity: i.quantity, priceCents: i.priceCents, supplierId: i.supplierId, supplier: nameOf(i.supplierId) })),
     subtotalCents: order.subtotalCents,
     shippingCents: order.shippingCents,
     taxCents: order.taxCents,
@@ -87,19 +96,24 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   await Promise.all([
     sendOrderReceivedToBuyer(payload),
     sendOrderAlertToOps(payload),
-    sendOrderAlertToSupplier(payload, { email: supplier.email, name: supplierName, items: payload.items }),
+    ...result.winners.map((w) => {
+      const u = suppliers.find((x) => x.id === w.supplierId);
+      const items = payload.items.filter((i) => i.supplierId === w.supplierId);
+      return u ? sendOrderAlertToSupplier(payload, { email: u.email, name: nameOf(u.id), items }) : Promise.resolve();
+    }),
   ]);
 
-  const winners = await memberIdsWithScope(result.supplierOrgId, "SELL");
-  notifyUsers([result.supplierId, ...winners], {
-    title: "Your quote won",
-    body: `${result.title} · order ${payload.reference}`,
-    data: { type: "supplier-order", orderId: order.id },
-  });
+  for (const w of result.winners) {
+    notifyUsers([w.supplierId, ...(await memberIdsWithScope(w.supplierOrgId, "SELL"))], {
+      title: result.complete ? "Your quote won" : "Lines of your quote won",
+      body: `${result.title} · order ${payload.reference}`,
+      data: { type: "supplier-order", orderId: order.id },
+    });
+  }
   notifyUsers(result.losers, {
     title: result.title,
     body: "The buyer awarded this request to another supplier.",
     data: { type: "request", requestId: params.id },
   });
-  return NextResponse.json({ orderId: order.id });
+  return NextResponse.json({ orderId: order.id, complete: result.complete });
 }

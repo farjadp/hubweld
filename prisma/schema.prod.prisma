@@ -49,6 +49,7 @@ model User {
   quotes        Quote[]   @relation("SupplierQuotes")
   auctions      Auction[]    @relation("SellerAuctions")
   auctionBids   AuctionBid[] @relation("AuctionBids")
+  quoteMessages QuoteMessage[] @relation("QuoteMessages")
   memberships   Membership[]
   importBatches     ImportBatch[]
 }
@@ -567,7 +568,7 @@ model Request {
   photosJson         String    @default("[]")
   closesAt           DateTime
   extended           Boolean   @default(false) // closesAt may be pushed back once
-  status             String    @default("OPEN") // OPEN | CLOSED | AWARDED | CANCELLED
+  status             String    @default("OPEN") // OPEN | PARTIALLY_AWARDED | CLOSED | AWARDED | CANCELLED
   /// RQ-2026-0001; null only on rows created before sourcing v2.1 and not yet backfilled.
   number             String?   @unique
   /// OPEN: every approved supplier. INVITED: only the invited organizations, until openToAllAfter.
@@ -602,7 +603,11 @@ model RequestItem {
   /// The listed product this line asks about (product page, cart, BOM match).
   productId   String?
   product     Product?    @relation("RequestedProducts", fields: [productId], references: [id], onDelete: SetNull)
-  quoteLines  QuoteLine[]
+  quoteLines  QuoteLine[] @relation("ItemQuoteLines")
+  /// The quote line this item was awarded to (sourcing v2.3). Unique, and set
+  /// with a conditional update, so two awards of one line cannot both win.
+  awardedQuoteLineId String?    @unique
+  awardedQuoteLine   QuoteLine? @relation("AwardedLine", fields: [awardedQuoteLineId], references: [id], onDelete: SetNull)
 
   @@index([partKey])
 }
@@ -646,9 +651,16 @@ model Quote {
   note          String      @default("")
   status        String      @default("SUBMITTED") // SUBMITTED | WITHDRAWN | ACCEPTED | REJECTED
   subtotalCents Int         // computed on the server from the lines, never sent by the client
+  /// May the buyer award only some lines? (sourcing v2.3)
+  allowPartial  Boolean     @default(true)
+  /// 1 on the first submit; each change after it snapshots the old one into QuoteRevision.
+  revision      Int         @default(1)
+  revisionRequestedAt DateTime?
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
   lines         QuoteLine[]
+  revisions     QuoteRevision[]
+  messages      QuoteMessage[]
 
   /// One quote per supplier organization per request (migration B).
   @@unique([requestId, supplierOrgId])
@@ -660,7 +672,7 @@ model QuoteLine {
   quoteId        String
   quote          Quote       @relation(fields: [quoteId], references: [id], onDelete: Cascade)
   requestItemId  String
-  requestItem    RequestItem @relation(fields: [requestItemId], references: [id], onDelete: Cascade)
+  requestItem    RequestItem @relation("ItemQuoteLines", fields: [requestItemId], references: [id], onDelete: Cascade)
   quantity       Int         // may be less than asked
   unitPriceCents Int
   condition      String      @default("NEW")
@@ -668,8 +680,40 @@ model QuoteLine {
   partNumber     String      @default("")
   isSubstitute   Boolean     @default(false)
   productId      String?     // when quoting something already in the supplier's catalogue
+  /// Per line since v2.3; null means the quote's leadTimeDays.
+  leadTimeDays   Int?
+  countryOfOrigin String     @default("")
+  awarded        Boolean     @default(false)
+  awardedFor     RequestItem? @relation("AwardedLine")
 
   @@unique([quoteId, requestItemId])
+}
+
+/// A quote as it was before each change after the first submit (sourcing v2.3).
+model QuoteRevision {
+  id        String   @id @default(cuid())
+  quoteId   String
+  quote     Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  revision  Int
+  snapshot  String   // JSON: currency, shipping, lead time, subtotal, lines
+  createdAt DateTime @default(now())
+
+  @@unique([quoteId, revision])
+}
+
+/// A short thread between the buyer and one supplier about one quote.
+model QuoteMessage {
+  id         String   @id @default(cuid())
+  quoteId    String
+  quote      Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  fromUserId String
+  fromUser   User     @relation("QuoteMessages", fields: [fromUserId], references: [id], onDelete: Cascade)
+  /// BUYER or SUPPLIER: which side wrote it.
+  side       String
+  body       String
+  createdAt  DateTime @default(now())
+
+  @@index([quoteId, createdAt])
 }
 
 // ============ Organizations ============
