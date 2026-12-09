@@ -16,15 +16,15 @@
 - **Icons:** `lucide-react`.
 
 ## 3. Database Schema Overview (Prisma)
-The database has several interconnected entities:
-- `User`: Handles authentication (Email/Password or OAuth). Has a `Role` enum (`ADMIN`, `WELDER`, `SUPPLIER`, `CLIENT`, `USER`).
-- `Profile`: One-to-one with User. Contains extended info like `bio`, `company`, `location`, `rating`.
-- `Category`: Hierarchical (supports `parentId` for subcategories) used for products.
-- `Product`: Listed by `SUPPLIER`. Contains `price`, `stock`, `description`. Linked to `Category`.
-- `Order` & `OrderItem`: Handles the shopping cart and checkout process for products.
-- `Job`: Posted by `CLIENT`. Represents a welding project. Includes `budget`, `location`, `status` (`OPEN`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`).
-- `Bid`: Submitted by `WELDER` on a `Job`. Contains proposed `amount` and `coverLetter`.
-- `Review`: Rating system linking `reviewer` and `reviewee` (e.g., Client rating Welder after job completion).
+Two schema files with the same models: `prisma/schema.prisma` (SQLite, local dev) and `prisma/schema.prod.prisma` (PostgreSQL, copied over `schema.prisma` in the Docker build and entrypoint). Change both together and add a migration under `prisma/migrations/` — production runs `prisma migrate deploy` on boot. Enum-like fields are plain `String`s; the allowed values are in the schema comments.
+
+- **Users:** `User` — `role` is `CUSTOMER` (default) | `WELDER` | `SUPPLIER` | `ADMIN` (typed in `src/types/role.ts`); `banned`, `termsAcceptedAt`, `accessExpiresAt` (time-boxed accounts, e.g. store review). `WelderProfile` and `SupplierProfile` are optional one-to-ones, each with an `approved` flag.
+- **Jobs:** `Job` posted by a customer (`status` `OPEN` | `ASSIGNED` | `IN_PROGRESS` | `COMPLETED` | `CANCELLED`, `acceptedBidId`, `photosJson`). `Bid` by a welder (`amount`, `message`, `status` `PENDING` | `ACCEPTED` | `REJECTED`; one per welder per job; pending bids close when a job is cancelled). `Review` (author → subject, per job) and `Message` (per job, from → to).
+- **Marketplace:** `ProductCategory` (tree via `parentId`), `Product` (by a supplier; `priceCents` in CAD, `stock`, `status` `DRAFT` | `ACTIVE` | `ARCHIVED`, `featured`), `Cart` / `CartItem`, `Order` (`status` `PENDING` | `PAID` | `SHIPPED` | `COMPLETED` | `CANCELLED`, `paymentMethod` `contact` | `net30`, shipping fields) and `OrderItem` (per supplier, `nameSnapshot`, own `status`).
+- **Invoicing:** `Invoice` (`INV-YYYY-NNNN`, CAD, `ISSUED` | `PAID` | `VOID`) and `Payment` (CAD credited plus the exchange-house/local-currency record, `recordedBy` an admin). See §6.
+- **Blog:** `Post`, `PostCategory` (tree), `PostTag`, join table `PostToTag`.
+- **Internal:** `ProjectBoard` / `ProjectTask` (the admin project board).
+- **Mobile & safety:** `MobileSession` (hashed rotating refresh token, device push token), `Report` (user-generated content reports), `UserBlock` (two-way block).
 
 ## 4. Crucial AI Coding Rules & Guidelines
 - **App Router Rules:** Always use `use client` directives at the very top of files if the component requires state (`useState`, `useEffect`) or browser APIs. Server Components (default) should handle data fetching directly using Prisma.
@@ -70,8 +70,15 @@ The database has several interconnected entities:
 - Job budgets and bid amounts are whole dollars (Int), not cents — use `formatDollars`, not `formatCents`.
 
 ## 7. Directory Structure
-- `src/app/`: Next.js pages and API routes (`/api/...`).
-- `src/components/`: Reusable React components (e.g., `Navbar.tsx`, `Footer.tsx`, UI elements).
-- `src/lib/`: Utility functions and shared instances (e.g., Prisma client instantiation).
-- `prisma/`: Contains `schema.prisma` and potential migrations.
-- `public/`: Static assets (images, fonts). Team images are located in `/images/team/`.
+- `src/app/`: Next.js App Router pages — public (`page.tsx`, `about`, `solutions`, `shop`, `welders`, `directory`, `jobs`, `blog`, `app`, `privacy`, `terms`), auth (`login`, `register`), signed-in (`dashboard`, `cart`, `checkout`, `orders`) and `admin/`; plus `sitemap.ts`.
+- `src/app/api/`: route handlers — `auth` (NextAuth), `mobile` (app sign-in/refresh, push token), `account`, `me`, `profile`, `jobs`, `welders`, `products`, `categories`, `cart`, `checkout`, `orders`, `supplier`, `reports`, `blocks`, `files` (serves uploads), `cron` (blog generation) and `admin/*` (every handler guarded by `requireAdmin()`).
+- `src/middleware.ts`: signed-in check only, no roles (see §4).
+- `src/components/`: shared React components (`Navbar`, `Providers`, `RichEditor` (TipTap), `Pagination`, `CurrencySwitcher`, `LegalPage`, …).
+- `src/lib/`: server and shared logic — `prisma`, `auth` / `credentials` / `password-policy` / `rate-limit`, `current-user` / `mobile-auth` / `admin-guard`, `api-types` + `api-dto` (JSON shapes shared with the app), `push`, `email*`, `orders` / `invoices` / `totals` / `money` / `currency*`, `sanitize`, `uploads`, `blog*`, `search`, `site`.
+- `src/types/`: `next-auth.d.ts` (typed session) and `role.ts`.
+- `prisma/`: `schema.prisma` (SQLite dev), `schema.prod.prisma` (Postgres prod), `migrations/`, seed scripts (`seed*.ts`/`.mjs`) and their data files.
+- `mobile/`: Expo / React Native app (own `package.json`, `AGENTS.md`). `src/app/` is the expo-router screens (`(tabs)`, `job`, `order`, `product`, `supplier`, `welder`, `account`, sign-in/up, checkout…), `src/components/`, `src/lib/` (`api`, `auth`, `session`, `queries`, `push`, `upload`).
+- `store/`: App Store (`ios/`) and Google Play (`play/`) listing material.
+- `docs/security/`: security reviews.
+- `public/`: static assets — `images/` (`blog`, `products`, `team`, `app-icon.png`), `robots.txt`.
+- `Dockerfile`, `docker-entrypoint.sh`: Railway image; the entrypoint swaps in the Postgres schema and runs `prisma migrate deploy`.
