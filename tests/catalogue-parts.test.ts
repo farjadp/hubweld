@@ -66,16 +66,16 @@ describe("product API with part fields", () => {
     expect(p.countryOfOrigin).toBe("AT");
     expect(p.condition).toBe("USED_TESTED");
 
-    const detail = await (await getProduct(json("GET"), { params: { id } })).json();
+    const detail = await (await getProduct(json("GET"), { params: Promise.resolve({ id }) })).json();
     expect(detail.partNumber).toBe("4,075,177");
     expect(detail.altPartNumbers).toEqual(["42,0001,1234", "FR 4075"]);
     expect(detail.leadTimeDays).toBe(14);
 
     // A patch that does not mention part fields leaves them alone.
-    expect((await patchProduct(json("PATCH", { stock: 9 }), { params: { id } })).status).toBe(200);
+    expect((await patchProduct(json("PATCH", { stock: 9 }), { params: Promise.resolve({ id }) })).status).toBe(200);
     expect((await prisma.product.findUniqueOrThrow({ where: { id } })).partKey).toBe("4075177");
     // Changing the part number recomputes the key.
-    await patchProduct(json("PATCH", { partNumber: "ab-12" }), { params: { id } });
+    await patchProduct(json("PATCH", { partNumber: "ab-12" }), { params: Promise.resolve({ id }) });
     expect((await prisma.product.findUniqueOrThrow({ where: { id } })).partKey).toBe("AB12");
   });
 
@@ -84,7 +84,7 @@ describe("product API with part fields", () => {
     caller = { id: s.id, role: "SUPPLIER", email: s.email, name: s.name };
     const p = await makeProduct(s.id);
     for (const bad of [{ gtin: "4006381333932" }, { condition: "MINT" }, { countryOfOrigin: "Austria" }, { datasheetUrl: "javascript:alert(1)" }]) {
-      expect((await patchProduct(json("PATCH", bad), { params: { id: p.id } })).status).toBe(400);
+      expect((await patchProduct(json("PATCH", bad), { params: Promise.resolve({ id: p.id }) })).status).toBe(400);
     }
   });
 });

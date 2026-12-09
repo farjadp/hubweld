@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
  */
 export default async function ProjectPage() {
   const session = await getServerSession(authOptions);
-  const me = session?.user as any;
+  const me = session?.user;
   if (!me) redirect("/login?callbackUrl=/admin/project");
   if (me.role !== "ADMIN") redirect("/dashboard");
 

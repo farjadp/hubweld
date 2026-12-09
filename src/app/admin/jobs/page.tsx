@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminJobsPage() {
   const session = await getServerSession(authOptions);
-  const me = session?.user as any;
+  const me = session?.user;
   if (!me || me.role !== "ADMIN") redirect("/dashboard");
   const jobs = await prisma.job.findMany({ include: { customer: true, _count: { select: { bids: true } } }, orderBy: { createdAt: "desc" } });
   const statusColor: Record<string, string> = {

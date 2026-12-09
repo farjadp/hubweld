@@ -12,7 +12,8 @@ export const dynamic = "force-dynamic";
  * message (it joins the quote's thread). The flag clears when the supplier
  * submits a new version. Body: { message }.
  */
-export async function POST(req: Request, { params }: { params: { id: string; quoteId: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string; quoteId: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   const party = await quoteParty(me, params.id, params.quoteId);

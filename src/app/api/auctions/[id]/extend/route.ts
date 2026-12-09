@@ -7,7 +7,8 @@ import { awardDeadlineFor, effectiveStatus, extendInput } from "@/lib/auction";
 export const dynamic = "force-dynamic";
 
 /** POST — the seller pushes the close out once, by up to 7 days. Body: { days }. */
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   const parsed = extendInput.safeParse(await req.json().catch(() => null));

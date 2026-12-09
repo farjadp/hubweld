@@ -12,9 +12,9 @@ export const dynamic = "force-dynamic";
 export default async function NewProductPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login?callbackUrl=/dashboard/supplier/products/new");
-  const me = session.user as any;
+  const me = session.user;
   const org = await actingOrg(me);
-  const t = getT(supplierProducts);
+  const t = await getT(supplierProducts);
   if (!canSell(org) && me.role !== "ADMIN") redirect("/dashboard");
 
   const categories = await prisma.productCategory.findMany({

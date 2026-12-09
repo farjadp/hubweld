@@ -26,7 +26,7 @@ function LoginInner() {
     setLoading(true); setErr(null);
     const res = await signIn("credentials", { email, password, redirect: false });
     setLoading(false);
-    if (res?.error) setErr(t("invalidCredentials"));
+    if (res?.error) setErr(res.error.startsWith("Too many") ? res.error : t("invalidCredentials"));
     else router.push(params.get("callbackUrl") || "/dashboard");
   }
 

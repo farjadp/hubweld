@@ -36,7 +36,7 @@ export default function AdminNewUserForm() {
         <div><label className="label">Email</label><input className="input" type="email" required value={form.email} onChange={(e) => set("email", e.target.value)} /></div>
         <div>
           <label className="label">Password</label>
-          <input className="input" type="password" required minLength={6} value={form.password} onChange={(e) => set("password", e.target.value)} placeholder="Min 6 characters" />
+          <input className="input" type="password" required minLength={10} maxLength={128} value={form.password} onChange={(e) => set("password", e.target.value)} placeholder="Min 10 characters" />
         </div>
         <div><label className="label">City</label><input className="input" value={form.city} onChange={(e) => set("city", e.target.value)} placeholder="e.g. Toronto" /></div>
         <div>

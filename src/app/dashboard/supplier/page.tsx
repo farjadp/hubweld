@@ -18,11 +18,11 @@ export const dynamic = "force-dynamic";
 export default async function SupplierDashboardPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login?callbackUrl=/dashboard/supplier");
-  const me = session.user as any;
+  const me = session.user;
   const org = await actingOrg(me);
-  const locale = getLocale();
-  const t = getT(supplier, locale);
-  const tc = getT(common, locale);
+  const locale = await getLocale();
+  const t = await getT(supplier, locale);
+  const tc = await getT(common, locale);
   if (!canSell(org) && me.role !== "ADMIN") redirect("/dashboard");
 
   const [profile, productCount, activeCount, recentItems, allPaidItems] = await Promise.all([

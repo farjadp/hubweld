@@ -161,9 +161,9 @@ export async function syncSupplierOrg(userId: string): Promise<void> {
 }
 
 /** The X-Org header the mobile app sends; absent on the web and in tests. */
-function requestedOrgId(): string | null {
+async function requestedOrgId(): Promise<string | null> {
   try {
-    return headers().get("x-org")?.trim() || null;
+    return (await headers()).get("x-org")?.trim() || null;
   } catch {
     return null; // outside a request (scripts, tests)
   }
@@ -178,7 +178,7 @@ function requestedOrgId(): string | null {
 export async function actingOrg(me: Pick<CurrentUser, "id">): Promise<ActingOrg> {
   const personalId = await ensurePersonalOrg(me.id);
   const user = await prisma.user.findUnique({ where: { id: me.id }, select: { activeOrgId: true } });
-  const wanted = requestedOrgId() ?? user?.activeOrgId ?? personalId;
+  const wanted = (await requestedOrgId()) ?? user?.activeOrgId ?? personalId;
 
   const membership =
     (await findMembership(me.id, wanted)) ?? (wanted !== personalId ? await findMembership(me.id, personalId) : null);

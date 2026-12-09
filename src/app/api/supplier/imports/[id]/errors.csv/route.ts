@@ -5,7 +5,8 @@ import type { CellError } from "@/lib/inventory-import";
 export const dynamic = "force-dynamic";
 
 /** The batch's row errors as CSV: row, column, message. */
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const a = await importBatchFor(params.id);
   if ("response" in a) return a.response;
   const errors = JSON.parse(a.batch.errorsJson) as CellError[];

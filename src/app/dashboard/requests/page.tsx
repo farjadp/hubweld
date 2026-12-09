@@ -19,8 +19,8 @@ export default async function MyRequestsPage() {
   const me = session?.user as { id: string; role: string } | undefined;
   if (!me) redirect("/login?callbackUrl=/dashboard/requests");
   const now = new Date();
-  const locale = getLocale();
-  const t = getT(requestsList, locale);
+  const locale = await getLocale();
+  const t = await getT(requestsList, locale);
   const org = await actingOrg(me);
   const seller = canSell(org);
   const buyerOrgId = buyerOrgIdFor(org);

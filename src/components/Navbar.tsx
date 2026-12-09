@@ -261,7 +261,7 @@ function UserMenu({ name, role, onSignOut }: { name: string; role: string; onSig
 export function Navbar({ currency = "CAD" }: { currency?: Currency }) {
   const t = useT(shell);
   const { data: session } = useSession();
-  const role = (session?.user as any)?.role;
+  const role = session?.user?.role;
   const name = session?.user?.name ?? "User";
   const [cartCount, setCartCount] = useState(0);
   const [mobileOpen, setMobileOpen] = useState(false);

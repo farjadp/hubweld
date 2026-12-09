@@ -6,7 +6,8 @@ import { notifyUsers, preview } from "@/lib/push";
 import { hiddenUserIds, isBlockedBetween } from "@/lib/blocks";
 
 // GET — fetch messages for this job (only participants: owner or assigned welder)
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
 
@@ -52,7 +53,8 @@ const schema = z.object({
 });
 
 // POST — send a message
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
 

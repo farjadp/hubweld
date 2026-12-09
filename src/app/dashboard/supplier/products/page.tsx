@@ -16,10 +16,10 @@ export const dynamic = "force-dynamic";
 export default async function SupplierProductsPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login?callbackUrl=/dashboard/supplier/products");
-  const me = session.user as any;
+  const me = session.user;
   const org = await actingOrg(me);
-  const t = getT(supplierProducts);
-  const tc = getT(common);
+  const t = await getT(supplierProducts);
+  const tc = await getT(common);
   const statusLabel = (s: string) => (`productStatus_${s}` in supplierProducts.en ? t(`productStatus_${s}` as ProdKey) : s);
   if (!canSell(org) && me.role !== "ADMIN") redirect("/dashboard");
 

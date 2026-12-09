@@ -16,9 +16,10 @@ import { actingOrg, hasScope } from "@/lib/org";
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata({ params }: { params: { slug: string } }) {
+export async function generateMetadata(props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   const p = await prisma.product.findUnique({ where: { slug: params.slug } });
-  if (!p) return { title: getT(shop)("productMeta") };
+  if (!p) return { title: (await getT(shop))("productMeta") };
   return {
     title: `${p.name} — ${p.brand}`,
     description: p.description.slice(0, 160),
@@ -26,9 +27,10 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   };
 }
 
-export default async function ProductPage({ params }: { params: { slug: string } }) {
-  const currency = getDisplayCurrency();
-  const t = getT(shop);
+export default async function ProductPage(props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
+  const currency = await getDisplayCurrency();
+  const t = await getT(shop);
   const p = await prisma.product.findUnique({
     where: { slug: params.slug },
     include: { supplier: { include: { supplierProfile: true } }, category: { include: { parent: true } } },

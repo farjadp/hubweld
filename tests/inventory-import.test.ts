@@ -16,7 +16,7 @@ const { GET: template } = await import("@/app/api/supplier/imports/template.xlsx
 
 type U = Awaited<ReturnType<typeof makeUser>>;
 const as = (u: U | null) => { caller = u && { id: u.id, role: u.role, email: u.email, name: u.name }; };
-const ctx = (id: string) => ({ params: { id } });
+const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 const json = (method: string, body?: unknown) =>
   new Request("http://test/api", { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
 

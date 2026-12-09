@@ -13,7 +13,8 @@ export const dynamic = "force-dynamic";
  * cancelled after bids came in (surplus-auction §5). Cancelling happens on the
  * lot page, where admins get the seller's controls.
  */
-export default async function AdminAuctionsPage({ searchParams }: { searchParams: { filter?: string } }) {
+export default async function AdminAuctionsPage(props: { searchParams: Promise<{ filter?: string }> }) {
+  const searchParams = await props.searchParams;
   const session = await getServerSession(authOptions);
   const me = session?.user as { role: string } | undefined;
   if (!me) redirect("/login?callbackUrl=/admin/auctions");

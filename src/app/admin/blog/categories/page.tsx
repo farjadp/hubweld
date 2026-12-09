@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminBlogCategoriesPage() {
   const session = await getServerSession(authOptions);
-  const me = session?.user as any;
+  const me = session?.user;
   if (!me || me.role !== "ADMIN") redirect("/dashboard");
 
   const cats = await prisma.postCategory.findMany({

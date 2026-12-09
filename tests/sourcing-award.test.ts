@@ -22,8 +22,8 @@ type U = Awaited<ReturnType<typeof makeUser>>;
 const as = (u: U) => (caller = { id: u.id, role: u.role, email: u.email, name: u.name });
 const json = (method: string, body?: unknown) =>
   new Request("http://test/api", { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
-const ctx = (id: string) => ({ params: { id } });
-const qctx = (id: string, quoteId: string) => ({ params: { id, quoteId } });
+const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
+const qctx = (id: string, quoteId: string) => ({ params: Promise.resolve({ id, quoteId }) });
 const ship = { name: "Buyer Co", address: "1 Steel Rd", city: "Hamilton", region: "ON", country: "CA" };
 
 async function supplier() {

@@ -38,7 +38,7 @@ type U = Awaited<ReturnType<typeof makeUser>>;
 const as = (u: U | null) => { caller = u && { id: u.id, role: u.role, email: u.email, name: u.name }; };
 const json = (method: string, body?: unknown) =>
   new Request("http://test/api", { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
-const ctx = (id: string) => ({ params: { id } });
+const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const RATES = { USD: 0.75, EUR: 0.65, AED: 0.75 * 3.6725, TRY: 32 };

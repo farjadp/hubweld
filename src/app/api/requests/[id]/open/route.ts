@@ -7,7 +7,8 @@ import { canQuote } from "@/lib/requests";
 export const dynamic = "force-dynamic";
 
 /** POST — the buyer opens an invited request to every approved supplier, now. */
-export async function POST(_req: Request, { params }: { params: { id: string } }) {
+export async function POST(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   const buyerOrgId = buyerOrgIdFor(await actingOrg(me));

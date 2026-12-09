@@ -10,20 +10,20 @@ import { account } from "@/lib/i18n/messages/account";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata() {
-  return { title: getT(account)("metaTitle") };
+  return { title: (await getT(account))("metaTitle") };
 }
 
 export default async function AccountPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login?callbackUrl=/dashboard/account");
-  const me = session.user as any;
+  const me = session.user;
 
   const user = await prisma.user.findUnique({
     where: { id: me.id },
     include: { supplierProfile: true },
   });
   if (!user) redirect("/login");
-  const t = getT(account);
+  const t = await getT(account);
 
   return (
     <div className="mx-auto max-w-2xl py-10">

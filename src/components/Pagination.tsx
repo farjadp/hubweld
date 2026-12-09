@@ -13,7 +13,7 @@ import { shop } from "@/lib/i18n/messages/shop";
  *
  * Links carry the current query string so filters and search survive paging.
  */
-export function Pagination({
+export async function Pagination({
   page,
   pageCount,
   basePath,
@@ -25,7 +25,7 @@ export function Pagination({
   params?: Record<string, string | undefined>;
 }) {
   if (pageCount <= 1) return null;
-  const t = getT(shop);
+  const t = await getT(shop);
 
   const href = (p: number) => {
     const sp = new URLSearchParams();

@@ -14,7 +14,8 @@ const schema = z.object({
 });
 
 /** Issue the invoice for an order, after the follow-up call. One live invoice per order. */
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await requireAdmin();
   if (!me) return forbidden();
   const parsed = schema.safeParse(await req.json().catch(() => ({})));

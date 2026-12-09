@@ -16,7 +16,8 @@ import SellerPanel from "./SellerPanel";
 export const dynamic = "force-dynamic";
 
 
-export default async function AuctionPage({ params }: { params: { id: string } }) {
+export default async function AuctionPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const session = await getServerSession(authOptions);
   const me = session?.user as { id: string; role: string } | undefined;
   if (!me) redirect(`/login?callbackUrl=/auctions/${params.id}`);
@@ -25,9 +26,9 @@ export default async function AuctionPage({ params }: { params: { id: string } }
   const org = await actingOrg(me);
   const a = await viewFor(row, { userId: me.id, orgId: org.orgId, role: me.role });
   const taxRate = taxQuoteFor({ country: "CA", region: a.shipRegion }).rate;
-  const locale = getLocale();
-  const t = getT(auctionDetail, locale);
-  const tl = getT(auctionLabels, locale);
+  const locale = await getLocale();
+  const t = await getT(auctionDetail, locale);
+  const tl = await getT(auctionLabels, locale);
   const when = (iso: string) => formatDate(iso, locale, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
   return (

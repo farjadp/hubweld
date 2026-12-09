@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   if (denied) return denied;
 
   const parsed = bomSubmitInput.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.errors[0]?.message ?? "Invalid input" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   const d = parsed.data;
 
   const lines = d.lines.map((l) => ({ ...l, partKey: normalisePart(l.partNumber) }));

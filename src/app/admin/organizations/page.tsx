@@ -9,7 +9,8 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Organizations" };
 
 /** The approval queue: companies waiting to buy or sell, and recent decisions. */
-export default async function AdminOrganizationsPage({ searchParams }: { searchParams: { q?: string } }) {
+export default async function AdminOrganizationsPage(props: { searchParams: Promise<{ q?: string }> }) {
+  const searchParams = await props.searchParams;
   const session = await getServerSession(authOptions);
   const me = session?.user as { role?: string } | undefined;
   if (!me) redirect("/login?callbackUrl=/admin/organizations");

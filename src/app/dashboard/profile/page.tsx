@@ -20,11 +20,11 @@ function splitList(s?: string | null): string[] {
 export default async function ProfilePage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login?callbackUrl=/dashboard/profile");
-  const me = session.user as any;
+  const me = session.user;
   if (me.role !== "WELDER") redirect("/dashboard");
   const profile = await prisma.welderProfile.findUnique({ where: { userId: me.id } });
   const approved = profile?.approved ?? false;
-  const t = getT(welderProfile);
+  const t = await getT(welderProfile);
   return (
     <div className="mx-auto max-w-2xl">
       <h1 className="mb-2 text-3xl font-black tracking-tight">{t("title")}</h1>

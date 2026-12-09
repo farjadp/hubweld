@@ -28,7 +28,8 @@ const schema = z
   .refine((d) => d.paidAt.getTime() <= Date.now() + 86_400_000, { message: "Payment date is in the future." });
 
 /** Record money received against an invoice — the admin "mark as paid". */
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await requireAdmin();
   if (!me) return forbidden();
   const parsed = schema.safeParse(await req.json().catch(() => null));

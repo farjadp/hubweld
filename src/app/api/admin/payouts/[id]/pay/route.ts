@@ -20,12 +20,13 @@ const schema = z
  * confirmed) is allowed for a trusted supplier, but needs a note saying why,
  * because it is money HubWeld may not get back.
  */
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await requireAdmin();
   if (!me) return forbidden();
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    const first = parsed.error.errors[0];
+    const first = parsed.error.issues[0];
     return NextResponse.json({ error: first?.message ?? "Invalid input" }, { status: 400 });
   }
   const d = parsed.data;

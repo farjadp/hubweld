@@ -7,7 +7,8 @@ import { signInRequired, teamErrorResponse } from "../../_respond";
 export const dynamic = "force-dynamic";
 
 /** DELETE — revoke a pending invitation. */
-export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return signInRequired();
   try {

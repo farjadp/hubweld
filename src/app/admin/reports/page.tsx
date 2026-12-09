@@ -27,7 +27,7 @@ async function linkFor(type: string, id: string): Promise<string | null> {
  */
 export default async function AdminReportsPage() {
   const session = await getServerSession(authOptions);
-  const me = session?.user as any;
+  const me = session?.user;
   if (!me || me.role !== "ADMIN") redirect("/dashboard");
 
   const reports = await prisma.report.findMany({

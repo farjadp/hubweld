@@ -63,7 +63,7 @@ export default function AdminNewSupplierForm() {
         <div><label className="label">Contact name</label><input className="input" required minLength={2} value={form.name} onChange={(e) => set("name", e.target.value)} /></div>
         <div><label className="label">Business name</label><input className="input" required minLength={2} value={form.businessName} onChange={(e) => set("businessName", e.target.value)} placeholder="e.g. NorthArc Supply Co." /></div>
         <div><label className="label">Email</label><input className="input" type="email" required value={form.email} onChange={(e) => set("email", e.target.value)} /></div>
-        <div><label className="label">Password</label><input className="input" type="password" required minLength={6} value={form.password} onChange={(e) => set("password", e.target.value)} placeholder="Min 6 characters" /></div>
+        <div><label className="label">Password</label><input className="input" type="password" required minLength={10} maxLength={128} value={form.password} onChange={(e) => set("password", e.target.value)} placeholder="Min 10 characters" /></div>
         <div><label className="label">City</label><input className="input" value={form.city} onChange={(e) => set("city", e.target.value)} placeholder="e.g. Toronto" /></div>
         <div><label className="label">Website <span className="text-slate-400">optional</span></label><input className="input" value={form.website} onChange={(e) => set("website", e.target.value)} placeholder="https://..." /></div>
         <div className="md:col-span-2"><label className="label">Description <span className="text-slate-400">optional</span></label>

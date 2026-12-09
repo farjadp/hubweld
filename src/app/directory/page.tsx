@@ -9,7 +9,8 @@ export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 24;
 
-export default async function DirectoryPage({ searchParams }: { searchParams: { q?: string; city?: string; verified?: string; page?: string } }) {
+export default async function DirectoryPage(props: { searchParams: Promise<{ q?: string; city?: string; verified?: string; page?: string }> }) {
+  const searchParams = await props.searchParams;
   const q = searchParams.q?.trim() || "";
   const city = searchParams.city?.trim() || "";
   const verifiedOnly = searchParams.verified === "1";

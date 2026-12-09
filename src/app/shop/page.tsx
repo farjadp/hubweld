@@ -18,15 +18,16 @@ const PAGE_SIZE = 48;
 
 export const dynamic = "force-dynamic";
 
-export function generateMetadata() {
-  const t = getT(shop);
+export async function generateMetadata() {
+  const t = await getT(shop);
   return { title: t("metaTitle"), description: t("metaDescription") };
 }
 
-export default async function ShopPage({ searchParams }: { searchParams: { q?: string; page?: string } }) {
-  const currency = getDisplayCurrency();
-  const t = getT(shop);
-  const tc = getT(common);
+export default async function ShopPage(props: { searchParams: Promise<{ q?: string; page?: string }> }) {
+  const searchParams = await props.searchParams;
+  const currency = await getDisplayCurrency();
+  const t = await getT(shop);
+  const tc = await getT(common);
   const q = searchParams.q?.trim() || "";
 
   const where = { status: "ACTIVE" };

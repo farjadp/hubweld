@@ -13,7 +13,8 @@ const patchSchema = z.object({
   status: z.enum(["OPEN", "ASSIGNED", "IN_PROGRESS", "COMPLETED", "CANCELLED"]).optional(),
 });
 
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+export async function PATCH(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await requireAdmin();
   if (!me) return forbidden();
   const job = await prisma.job.findUnique({ where: { id: params.id } });
@@ -29,7 +30,8 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   return NextResponse.json({ ok: true });
 }
 
-export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await requireAdmin();
   if (!me) return forbidden();
   const job = await prisma.job.findUnique({ where: { id: params.id } });

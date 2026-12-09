@@ -6,14 +6,15 @@ import { invalid, signInRequired, teamErrorResponse } from "../../_respond";
 
 export const dynamic = "force-dynamic";
 
-type P = { params: { id: string } };
+type P = { params: Promise<{ id: string }> };
 
 /** PATCH — edit an address, or make it the default / billing address. */
-export async function PATCH(req: Request, { params }: P) {
+export async function PATCH(req: Request, props: P) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return signInRequired();
   const parsed = addressPatch.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return invalid(parsed.error.errors[0]?.message);
+  if (!parsed.success) return invalid(parsed.error.issues[0]?.message);
   try {
     await saveAddress(await actingOrg(me), parsed.data, params.id);
     return NextResponse.json({ ok: true });
@@ -22,7 +23,8 @@ export async function PATCH(req: Request, { params }: P) {
   }
 }
 
-export async function DELETE(_req: Request, { params }: P) {
+export async function DELETE(_req: Request, props: P) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return signInRequired();
   try {

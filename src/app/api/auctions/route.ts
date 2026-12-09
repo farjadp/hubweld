@@ -76,7 +76,7 @@ export async function POST(req: Request) {
   if (denied) return denied;
   if (!org.supplierApproved) return NextResponse.json({ error: AWAITING_SELLER_APPROVAL }, { status: 403 });
   const parsed = auctionInput.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.errors[0]?.message ?? "Invalid input" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   const limited = await consume(`auction:${org.orgId}`, LIMITS.auctionCreate);
   if (!limited.ok) return NextResponse.json({ error: tooManyMessage(limited.retryAfterSec) }, { status: 429 });
   try {

@@ -8,7 +8,8 @@ import { push } from "@/lib/auction-notify";
 export const dynamic = "force-dynamic";
 
 /** POST — the seller or an admin cancels a lot. With bids, a reason is required and logged. */
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   const parsed = cancelInput.safeParse(await req.json().catch(() => ({})));

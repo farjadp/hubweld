@@ -73,7 +73,7 @@ Sales tax comes from the destination province (`src/lib/totals.ts`), quoted as a
 ## AI blog generation
 
 - `POST /api/admin/blog/ai-generate` — admin-only. Writes from a topic, a draft, or a scraped URL. The URL fetcher validates every redirect hop against private address ranges (see the SSRF guard in that file).
-- `GET /api/cron/generate-article` — writes and publishes one article in English. Authenticate with `Authorization: Bearer $CRON_SECRET`; the old `?secret=` form still works for one release and should then be removed (and the secret rotated, since URLs end up in logs).
+- `GET /api/cron/generate-article` — writes and publishes one article in English. Authenticate with `Authorization: Bearer $CRON_SECRET` (the old `?secret=` query form was removed in v0.2.0).
 - Scheduled by `.github/workflows/blog-cron.yml` (Mon/Wed/Fri 08:00 UTC). Needs `PRODUCTION_DOMAIN` and `CRON_SECRET` in GitHub secrets.
 
 Article HTML is run through an allowlist (`src/lib/sanitize.ts`) before it reaches a reader.

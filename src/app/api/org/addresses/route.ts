@@ -19,7 +19,7 @@ export async function POST(req: Request) {
   const me = await getCurrentUser();
   if (!me) return signInRequired();
   const parsed = addressInput.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return invalid(parsed.error.errors[0]?.message);
+  if (!parsed.success) return invalid(parsed.error.issues[0]?.message);
   try {
     const a = await saveAddress(await actingOrg(me), parsed.data);
     return NextResponse.json({ id: a.id }, { status: 201 });

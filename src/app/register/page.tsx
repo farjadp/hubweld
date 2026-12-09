@@ -57,7 +57,7 @@ function RegisterInner() {
           <div><label className="label">{t("businessName")}</label><input className="input" value={form.businessName} onChange={(e) => set("businessName", e.target.value)} required={form.role === "SUPPLIER"} placeholder={t("businessNamePlaceholder")} /></div>
         )}
         <div><label className="label">{t("email")}</label><input className="input" type="email" dir="ltr" value={form.email} onChange={(e) => set("email", e.target.value)} required /></div>
-        <div><label className="label">{t("password")}</label><input className="input" type="password" minLength={6} value={form.password} onChange={(e) => set("password", e.target.value)} required /></div>
+        <div><label className="label">{t("password")}</label><input className="input" type="password" minLength={10} maxLength={128} value={form.password} onChange={(e) => set("password", e.target.value)} required /></div>
         <div><label className="label">{t("city")}</label><input className="input" value={form.city} onChange={(e) => set("city", e.target.value)} placeholder={t("cityPlaceholder")} /></div>
         {form.role !== "WELDER" && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

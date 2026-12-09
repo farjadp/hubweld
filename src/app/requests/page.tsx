@@ -19,14 +19,15 @@ export const dynamic = "force-dynamic";
  * The Request Board. Suppliers see open requests they can quote, closing
  * soonest first. Everyone else is sent to post a request or to their own.
  */
-export default async function RequestBoardPage({ searchParams }: { searchParams: { q?: string; soon?: string } }) {
+export default async function RequestBoardPage(props: { searchParams: Promise<{ q?: string; soon?: string }> }) {
+  const searchParams = await props.searchParams;
   const session = await getServerSession(authOptions);
   const me = session?.user as { id: string; role: string } | undefined;
   if (!me) redirect("/login?callbackUrl=/requests");
   const org = await actingOrg(me);
-  const locale = getLocale();
-  const t = getT(requestsList, locale);
-  const tc = getT(common, locale);
+  const locale = await getLocale();
+  const t = await getT(requestsList, locale);
+  const tc = await getT(common, locale);
 
   if (!canSell(org) && me.role !== "ADMIN") {
     return (

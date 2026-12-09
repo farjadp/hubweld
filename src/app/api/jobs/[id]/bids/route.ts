@@ -8,7 +8,8 @@ import { formatDollars } from "@/lib/money";
 
 const schema = z.object({ amount: z.number().int().positive(), message: z.string().max(2000).optional().default("") });
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   if (me.role !== "WELDER") return NextResponse.json({ error: "Only welders can bid" }, { status: 403 });

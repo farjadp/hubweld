@@ -18,7 +18,8 @@ import { syncPayouts } from "@/lib/payouts";
  * A buyer may cancel while nothing has shipped. An admin may cancel anything
  * that is not already COMPLETED.
  */
-export async function POST(_req: Request, { params }: { params: { id: string } }) {
+export async function POST(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
 

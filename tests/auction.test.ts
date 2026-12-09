@@ -23,7 +23,7 @@ type U = Awaited<ReturnType<typeof makeUser>>;
 const as = (u: U) => { caller = { id: u.id, role: u.role, email: u.email, name: u.name }; };
 const req = (method: string, body?: unknown, headers: Record<string, string> = {}) =>
   new Request("http://test/api", { method, headers: { "content-type": "application/json", ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
-const p = (id: string) => ({ params: { id } });
+const p = (id: string) => ({ params: Promise.resolve({ id }) });
 const HOUR = 3_600_000;
 
 async function seller(approved = true) {

@@ -14,7 +14,8 @@ import { requestForm } from "@/lib/i18n/messages/requests-form";
 export const dynamic = "force-dynamic";
 
 /** Edit a request. Only the buying company's buyers, and only until the first quote arrives. */
-export default async function EditRequestPage({ params }: { params: { id: string } }) {
+export default async function EditRequestPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const session = await getServerSession(authOptions);
   const me = session?.user as { id: string } | undefined;
   if (!me) redirect(`/login?callbackUrl=/requests/${params.id}/edit`);
@@ -54,7 +55,7 @@ export default async function EditRequestPage({ params }: { params: { id: string
     })),
   };
 
-  const t = getT(requestForm);
+  const t = await getT(requestForm);
   return (
     <div className="mx-auto max-w-3xl py-8">
       <Link href={`/requests/${r.id}`} className="text-sm text-slate-500 hover:text-slate-900">{t("backToRequest")}</Link>

@@ -10,7 +10,8 @@ import { cancelRequest } from "@/lib/requests";
  *   resolve  dealt with elsewhere, e.g. the account was banned from Users
  *   dismiss  nothing wrong
  */
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await requireAdmin();
   if (!me) return forbidden();
   const { action } = await req.json().catch(() => ({}));

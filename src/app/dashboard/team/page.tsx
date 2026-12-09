@@ -12,7 +12,7 @@ import { team } from "@/lib/i18n/messages/team";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata() {
-  return { title: getT(team)("metaTitle") };
+  return { title: (await getT(team))("metaTitle") };
 }
 
 /** The acting organization's team: members, their roles and scopes, and invitations. */
@@ -23,7 +23,7 @@ export default async function TeamPage() {
   if (me.role === "WELDER") redirect("/dashboard");
 
   const org = await actingOrg(me);
-  const t = getT(team);
+  const t = await getT(team);
   const manager = isManager(org);
   const [members, invitations, organizations, company, addresses] = await Promise.all([
     listMembers(org),

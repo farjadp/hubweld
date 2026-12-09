@@ -15,7 +15,8 @@ export const dynamic = "force-dynamic";
  * PENDING order (source AUCTION) the winner confirms and ops invoices.
  * Body: { bidId }.
  */
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   const parsed = awardInput.safeParse(await req.json().catch(() => null));

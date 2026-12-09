@@ -15,7 +15,7 @@ export default async function ImportProductsPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login?callbackUrl=/dashboard/supplier/products/import");
   const org = await actingOrg(session.user as any);
-  const t = getT(supplierImport);
+  const t = await getT(supplierImport);
   if (!canSell(org)) redirect("/dashboard");
   const history = await prisma.importBatch.findMany({ where: { organizationId: org.orgId }, orderBy: { createdAt: "desc" }, take: 10 });
 

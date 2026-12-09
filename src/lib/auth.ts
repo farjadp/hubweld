@@ -1,8 +1,8 @@
-import type { NextAuthOptions } from "next-auth";
+import type { NextAuthOptions, User } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
-import bcrypt from "bcryptjs";
-import { prisma } from "@/lib/prisma";
-import { checkLimit, recordHit, LIMITS } from "@/lib/rate-limit";
+import { verifyCredentials } from "@/lib/credentials";
+import { clientIpFromHeaders, tooManyMessage } from "@/lib/rate-limit";
+import { isRole } from "@/types/role";
 
 export const authOptions: NextAuthOptions = {
   session: { strategy: "jwt" },
@@ -14,35 +14,40 @@ export const authOptions: NextAuthOptions = {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req): Promise<User | null> {
         if (!credentials?.email || !credentials.password) return null;
-        // Failed attempts per email, shared with the mobile sign-in, so a
-        // password cannot be guessed at speed through either door.
-        const limitKey = `login:${credentials.email.trim().toLowerCase()}`;
-        if (!(await checkLimit(limitKey, LIMITS.login)).ok) return null;
-        const user = await prisma.user.findUnique({ where: { email: credentials.email } });
-        const usable = !!user && !user.banned && !(user.accessExpiresAt && user.accessExpiresAt < new Date());
-        const ok = usable && (await bcrypt.compare(credentials.password, user!.passwordHash));
-        if (!ok || !user) {
-          await recordHit(limitKey, LIMITS.login);
+        const headers = req?.headers;
+        const ip = clientIpFromHeaders((name) => {
+          const v = headers?.[name];
+          return Array.isArray(v) ? v.join(",") : (v as string | undefined);
+        });
+        const result = await verifyCredentials(credentials.email, credentials.password, ip);
+        // Surfaced to the sign-in page as `res.error`. Generic: it says nothing
+        // about whether the email exists.
+        if (result.status === "limited") throw new Error(tooManyMessage(result.retryAfterSec));
+        if (result.status === "invalid") return null;
+
+        const { user } = result;
+        if (!isRole(user.role)) {
+          console.error(`[auth] user ${user.id} has unknown role; sign-in rejected`);
           return null;
         }
-        return { id: user.id, email: user.email, name: user.name, role: user.role } as any;
+        return { id: user.id, email: user.email, name: user.name, role: user.role };
       },
     }),
   ],
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
-        token.id = (user as any).id;
-        token.role = (user as any).role;
+        token.id = user.id;
+        token.role = user.role;
       }
       return token;
     },
     async session({ session, token }) {
       if (session.user) {
-        (session.user as any).id = token.id;
-        (session.user as any).role = token.role;
+        session.user.id = token.id;
+        session.user.role = token.role;
       }
       return session;
     },

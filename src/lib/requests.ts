@@ -179,7 +179,7 @@ export const itemInput = z.object({
   brand: z.string().trim().max(120).default(""),
   partNumber: z.string().trim().max(120).default(""),
   quantity: z.number().int().min(1).max(1_000_000),
-  conditions: conditionsCsv.default(["NEW"]),
+  conditions: conditionsCsv.prefault(["NEW"]),
   /** A listed product this line asks about; checked by the server. */
   productId: z.string().min(1).nullable().optional(),
 });
@@ -840,7 +840,7 @@ export const bomSubmitInput = z.object({
   shipCountry: z.string().trim().min(2).max(60).default("CA"),
   neededBy: z.coerce.date().nullable().optional(),
   closesAt: z.coerce.date().optional(),
-  conditions: conditionsCsv.default(["NEW"]),
+  conditions: conditionsCsv.prefault(["NEW"]),
   acceptSubstitute: z.boolean().default(true),
   /** For lines asked of matched suppliers: when everyone else may quote too. */
   openToAll: z.enum(["NOW", "24H", "NEVER"]).default("24H"),

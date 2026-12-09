@@ -30,7 +30,7 @@ export default function SignUp() {
   async function submit() {
     if (form.name.trim().length < 2) return setError("Enter your name.");
     if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) return setError("Enter a valid email address.");
-    if (form.password.length < 8) return setError("Use at least 8 characters for your password.");
+    if (form.password.length < 10) return setError("Use at least 10 characters for your password.");
     if (!agreed) return setError("Agree to the Terms of Service to create an account.");
     setBusy(true);
     setError(null);
@@ -87,7 +87,7 @@ export default function SignUp() {
           <Field label={role === "SUPPLIER" ? "Your name" : "Full name"} value={form.name} onChangeText={set("name")} autoComplete="name" textContentType="name" />
           {role === "SUPPLIER" ? <Field label="Business name" value={form.businessName} onChangeText={set("businessName")} textContentType="organizationName" /> : null}
           <Field label="Email" value={form.email} onChangeText={set("email")} autoCapitalize="none" keyboardType="email-address" autoComplete="email" textContentType="emailAddress" />
-          <Field label="Password" value={form.password} onChangeText={set("password")} secureTextEntry autoComplete="new-password" textContentType="newPassword" hint="At least 8 characters." />
+          <Field label="Password" value={form.password} onChangeText={set("password")} secureTextEntry autoComplete="new-password" textContentType="newPassword" hint="At least 10 characters." />
           <Field label="City" value={form.city} onChangeText={set("city")} textContentType="addressCity" hint={role === "WELDER" ? "Where you mostly work." : undefined} />
           <Pressable
             accessibilityRole="checkbox"

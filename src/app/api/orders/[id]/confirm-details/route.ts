@@ -23,11 +23,12 @@ const input = z.object({
  * (surplus-auction §5). A lot that ships is taxed where it goes, so the
  * tax is recomputed here; a pickup lot keeps the tax of where it is.
  */
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   const parsed = input.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.errors[0]?.message ?? "Check the address" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Check the address" }, { status: 400 });
   const order = await prisma.order.findUnique({ where: { id: params.id } });
   if (!order || !(await buysFor(me, order.buyerOrgId))) return NextResponse.json({ error: "Order not found" }, { status: 404 });
   if (order.source !== "AUCTION" || order.buyerConfirmedAt || order.status !== "PENDING") {

@@ -9,7 +9,8 @@ import { batchDto, countsData, previewDto } from "@/lib/import-view";
 export const dynamic = "force-dynamic";
 
 /** A batch: its preview while it is one, else its result and stored errors. */
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const a = await importBatchFor(params.id);
   if ("response" in a) return a.response;
   const { batch, org } = a;
@@ -26,12 +27,13 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
 
 const fieldKeys = FIELDS.map((f) => f.key) as [string, ...string[]];
 const patch = z.union([
-  z.object({ mapping: z.record(z.enum(fieldKeys), z.string().max(200)) }),
+  z.object({ mapping: z.partialRecord(z.enum(fieldKeys), z.string().max(200)) }),
   z.object({ status: z.literal("DISCARDED") }),
 ]);
 
 /** Change the column mapping (the preview runs again), or discard the batch. */
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+export async function PATCH(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const a = await importBatchFor(params.id);
   if ("response" in a) return a.response;
   const { batch, org } = a;

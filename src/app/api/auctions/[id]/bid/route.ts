@@ -10,12 +10,13 @@ import { newBidNotice } from "@/lib/auction-notify";
 export const dynamic = "force-dynamic";
 
 /** PUT — place or raise my bid. Body: { amountDollars, note }. */
-export async function PUT(req: Request, { params }: { params: { id: string } }) {
+export async function PUT(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   if (me.role === "ADMIN") return NextResponse.json({ error: "Admins do not bid." }, { status: 403 });
   const parsed = bidInput.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.errors[0]?.message ?? "Enter your bid" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Enter your bid" }, { status: 400 });
   if (!(await loadAuction(params.id, me.id))) return NextResponse.json({ error: "Lot not found" }, { status: 404 });
   const org = await actingOrg(me);
   const denied = buyProblem(org);

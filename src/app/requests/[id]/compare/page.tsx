@@ -17,7 +17,8 @@ export const dynamic = "force-dynamic";
  * columns are quotes. The buyer picks one quote per line, or lets the page
  * pick the cheapest or fastest, and awards the choice as one order.
  */
-export default async function ComparePage({ params }: { params: { id: string } }) {
+export default async function ComparePage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const session = await getServerSession(authOptions);
   const me = session?.user as { id: string; role: string } | undefined;
   if (!me) redirect(`/login?callbackUrl=/requests/${params.id}/compare`);
@@ -35,7 +36,7 @@ export default async function ComparePage({ params }: { params: { id: string } }
     region: view.shipRegion,
     country: view.shipCountry,
   });
-  const t = getT(compareQuotes);
+  const t = await getT(compareQuotes);
   const awardable = ["OPEN", "CLOSED", "PARTIALLY_AWARDED"].includes(view.status);
   const mayBuy = view.viewer.isAdmin || org.buyerApproved;
 

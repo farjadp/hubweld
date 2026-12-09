@@ -13,7 +13,8 @@ export const dynamic = "force-dynamic";
  * POST — "Request a quote" on a product page: an INVITED one-line request to
  * the product's seller, for volume pricing or terms on a listed item.
  */
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   if (!canPostRequest(me.role)) return NextResponse.json({ error: "Welders cannot post part requests." }, { status: 403 });
@@ -22,7 +23,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   if (denied) return denied;
 
   const parsed = productQuoteInput.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.errors[0]?.message ?? "Invalid input" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   const d = parsed.data;
 
   const p = await prisma.product.findUnique({

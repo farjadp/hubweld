@@ -14,8 +14,8 @@ import { auctionLabel, auctionLabels, auctionList } from "@/lib/i18n/messages/au
 
 export const dynamic = "force-dynamic";
 
-export function generateMetadata() {
-  return { title: getT(auctionList)("metaTitle") };
+export async function generateMetadata() {
+  return { title: (await getT(auctionList))("metaTitle") };
 }
 
 function left(closesAt: Date, now: Date, t: T<keyof typeof auctionList.en>): string {
@@ -27,13 +27,14 @@ function left(closesAt: Date, now: Date, t: T<keyof typeof auctionList.en>): str
   return t("leftMinutes", { n: Math.max(1, Math.floor(ms / 60_000)) });
 }
 
-export default async function AuctionsPage({ searchParams }: { searchParams: { q?: string; condition?: string; mine?: string; bids?: string } }) {
+export default async function AuctionsPage(props: { searchParams: Promise<{ q?: string; condition?: string; mine?: string; bids?: string }> }) {
+  const searchParams = await props.searchParams;
   const session = await getServerSession(authOptions);
   const me = session?.user as { id: string; role: string } | undefined;
   if (!me) redirect("/login?callbackUrl=/auctions");
-  const locale = getLocale();
-  const t = getT(auctionList, locale);
-  const tl = getT(auctionLabels, locale);
+  const locale = await getLocale();
+  const t = await getT(auctionList, locale);
+  const tl = await getT(auctionLabels, locale);
   const org = await actingOrg(me);
   const seller = canSell(org) && org.supplierApproved;
   const now = new Date();

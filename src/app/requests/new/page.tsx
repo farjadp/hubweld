@@ -20,9 +20,9 @@ export default async function NewRequestPage() {
   if (!canPostRequest(me.role)) redirect("/requests");
 
   const org = await actingOrg(me);
-  const locale = getLocale();
-  const t = getT(requestForm, locale);
-  const ts = getT(requestsShared, locale);
+  const locale = await getLocale();
+  const t = await getT(requestForm, locale);
+  const ts = await getT(requestsShared, locale);
   if (!hasScope(org, "BUY") || !org.buyerApproved) {
     return (
       <div className="mx-auto max-w-3xl py-8">

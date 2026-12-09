@@ -15,6 +15,11 @@ export type Limit = { limit: number; windowMs: number };
 export const LIMITS = {
   /** Failed sign-ins per email. Counted only on failure, so a user typing correctly is never slowed. */
   login: { limit: 10, windowMs: 15 * 60_000 },
+  /**
+   * Sign-in attempts per IP address, every attempt counted. Stops one address
+   * spraying passwords across many emails, which the per-email limit can't see.
+   */
+  loginIp: { limit: 30, windowMs: 15 * 60_000 },
   /** Accounts created per IP address. */
   register: { limit: 5, windowMs: 60 * 60_000 },
   /** Request Board posts per buyer. */
@@ -86,8 +91,16 @@ export async function consume(key: string, l: Limit, now = new Date()): Promise<
  * their own limit by sending a new header.
  */
 export function clientIp(req: Request): string {
-  const hops = req.headers.get("x-forwarded-for")?.split(",").map((h) => h.trim()).filter(Boolean) ?? [];
-  return hops[hops.length - 1] ?? req.headers.get("x-real-ip")?.trim() ?? "unknown";
+  return clientIpFromHeaders((name) => req.headers.get(name));
+}
+
+/**
+ * Same as clientIp() for callers that only have a header lookup — NextAuth's
+ * authorize() gets a plain object, not a Request.
+ */
+export function clientIpFromHeaders(get: (name: string) => string | null | undefined): string {
+  const hops = get("x-forwarded-for")?.split(",").map((h) => h.trim()).filter(Boolean) ?? [];
+  return hops[hops.length - 1] ?? get("x-real-ip")?.trim() ?? "unknown";
 }
 
 export function tooManyMessage(retryAfterSec: number): string {

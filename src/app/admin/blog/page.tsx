@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminBlogPage() {
   const session = await getServerSession(authOptions);
-  const me = session?.user as any;
+  const me = session?.user;
   if (!me || me.role !== "ADMIN") redirect("/dashboard");
 
   const [posts, cats, tags] = await Promise.all([

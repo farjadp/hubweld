@@ -15,8 +15,8 @@ export const dynamic = "force-dynamic";
 export default async function DashboardPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login?callbackUrl=/dashboard");
-  const me = session.user as any;
-  const t = getT(dashboard);
+  const me = session.user;
+  const t = await getT(dashboard);
   const label = (prefix: "jobStatus_" | "bidStatus_", s: string) => (`${prefix}${s}` in dashboard.en ? t(`${prefix}${s}` as DashKey) : s);
 
   if (me.role === "CUSTOMER") {
@@ -24,7 +24,7 @@ export default async function DashboardPage() {
     // A customer invited into a supplier company also sells for it.
     const org = await actingOrg(me);
     return (
-      <Wrapper title={t("welcome", { name: me.name })} subtitle={t("customerSubtitle")}>
+      <Wrapper title={t("welcome", { name: me.name ?? "" })} subtitle={t("customerSubtitle")}>
         <div className="mb-4 flex justify-end gap-2">
           {canSell(org) && <Link href="/dashboard/supplier" className="btn-secondary">{t("supplierDashboardLink", { org: org.name })}</Link>}
           <Link href="/jobs/new" className="btn-primary">{t("postJob")}</Link>
@@ -61,7 +61,7 @@ export default async function DashboardPage() {
     };
 
     return (
-      <Wrapper title={t("welcome", { name: me.name })} subtitle={t("welderSubtitle")}>
+      <Wrapper title={t("welcome", { name: me.name ?? "" })} subtitle={t("welderSubtitle")}>
         <div className="mb-4 flex flex-wrap justify-between gap-2">
           <Link href="/jobs" className="btn-secondary">{t("browseJobs")}</Link>
           <Link href="/dashboard/profile" className="btn-primary">{profile?.approved ? t("editProfile") : t("completeProfile")}</Link>

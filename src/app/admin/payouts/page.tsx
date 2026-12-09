@@ -19,7 +19,8 @@ const TABS: Array<{ status: PayoutStatus; label: string }> = [
 ];
 
 /** What HubWeld owes suppliers, and what it has sent. Due first, oldest first. */
-export default async function AdminPayoutsPage({ searchParams }: { searchParams: { status?: string } }) {
+export default async function AdminPayoutsPage(props: { searchParams: Promise<{ status?: string }> }) {
+  const searchParams = await props.searchParams;
   const session = await getServerSession(authOptions);
   const me = session?.user as any;
   if (!me) redirect("/login?callbackUrl=/admin/payouts");

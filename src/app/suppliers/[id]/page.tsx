@@ -21,18 +21,20 @@ async function load(id: string) {
   });
 }
 
-export async function generateMetadata({ params }: { params: { id: string } }) {
+export async function generateMetadata(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const p = await load(params.id);
-  const t = getT(shop);
+  const t = await getT(shop);
   return { title: p?.approved ? t("supplierMetaTitle", { name: p.businessName || p.user.name }) : t("supplierMeta") };
 }
 
 /** A supplier's public profile: who they are, what they carry, and their live catalogue. */
-export default async function SupplierPage({ params }: { params: { id: string } }) {
+export default async function SupplierPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const p = await load(params.id);
   if (!p || p.user.banned) notFound();
-  const locale = getLocale();
-  const t = getT(shop, locale);
+  const locale = await getLocale();
+  const t = await getT(shop, locale);
   const session = await getServerSession(authOptions);
   const me = session?.user as { id: string; role: string } | undefined;
   const own = me?.id === p.userId;

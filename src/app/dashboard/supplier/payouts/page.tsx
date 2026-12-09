@@ -27,8 +27,8 @@ export default async function SupplierPayoutsPage() {
   if (!session) redirect("/login?callbackUrl=/dashboard/supplier/payouts");
   const me = session.user as any;
   const org = await actingOrg(me);
-  const locale = getLocale();
-  const t = getT(supplier, locale);
+  const locale = await getLocale();
+  const t = await getT(supplier, locale);
   const help = (s: string) => (`payoutHelp_${s}` in supplier.en ? t(`payoutHelp_${s}` as SupKey) : "");
   if (!canSell(org) && me.role !== "ADMIN") redirect("/dashboard");
   // Payouts are money: members need FINANCE, not only SELL.

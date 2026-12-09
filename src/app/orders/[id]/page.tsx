@@ -16,13 +16,14 @@ import { formatDate } from "@/lib/i18n/translate";
 
 export const dynamic = "force-dynamic";
 
-export default async function OrderDetailPage({ params, searchParams }: { params: { id: string }; searchParams: { success?: string } }) {
+export default async function OrderDetailPage(props: { params: Promise<{ id: string }>; searchParams: Promise<{ success?: string }> }) {
+  const [params, searchParams] = await Promise.all([props.params, props.searchParams]);
   const session = await getServerSession(authOptions);
   if (!session) redirect(`/login?callbackUrl=/orders/${params.id}`);
-  const me = session.user as any;
-  const locale = getLocale();
-  const t = getT(ordersMsgs, locale);
-  const tc = getT(common, locale);
+  const me = session.user;
+  const locale = await getLocale();
+  const t = await getT(ordersMsgs, locale);
+  const tc = await getT(common, locale);
   const order = await prisma.order.findUnique({
     where: { id: params.id },
     include: {

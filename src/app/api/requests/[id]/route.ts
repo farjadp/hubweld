@@ -25,7 +25,8 @@ export const dynamic = "force-dynamic";
 const NOT_FOUND = () => NextResponse.json({ error: "Request not found" }, { status: 404 });
 
 /** GET — one request, shaped for the caller by requestForViewer. */
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   const r = await prisma.request.findUnique({ where: { id: params.id }, include: requestInclude });
@@ -45,7 +46,8 @@ const extendInput = z.object({ extendDays: z.number().int().min(1).max(MAX_EXTEN
  * PATCH — edit the request (only before anyone has quoted), or push the
  * closing time back once, by up to MAX_EXTENSION_DAYS: `{ extendDays }`.
  */
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+export async function PATCH(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   const r = await prisma.request.findUnique({
@@ -78,7 +80,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     );
   }
   const parsed = (r.origin === "BOM" ? bomRequestEditInput : requestInput).safeParse(body);
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.errors[0]?.message ?? "Invalid input" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   const d = parsed.data;
   const problem = closingTimeProblem(d.closesAt);
   if (problem) return NextResponse.json({ error: problem }, { status: 400 });

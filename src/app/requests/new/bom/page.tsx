@@ -23,9 +23,9 @@ export default async function BomPage() {
   if (!me) redirect("/login?callbackUrl=/requests/new/bom");
   if (!canPostRequest(me.role)) redirect("/requests");
   const org = await actingOrg(me);
-  const locale = getLocale();
-  const t = getT(requestForm, locale);
-  const ts = getT(requestsShared, locale);
+  const locale = await getLocale();
+  const t = await getT(requestForm, locale);
+  const ts = await getT(requestsShared, locale);
   const blocked = !hasScope(org, "BUY")
     ? ts("noBuyScope", { org: org.name })
     : !org.buyerApproved
@@ -40,7 +40,7 @@ export default async function BomPage() {
       <p className="mt-2 max-w-3xl text-slate-600">{t("bomIntro")}</p>
       {blocked && <p role="status" className="mt-4 max-w-3xl rounded border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">{blocked}</p>}
       <BomWizard
-        currency={getDisplayCurrency()}
+        currency={await getDisplayCurrency()}
         canOrder={!blocked}
         defaults={{ shipCity: last?.shipCity ?? user?.city ?? "", shipRegion: last?.shipRegion ?? "" }}
       />

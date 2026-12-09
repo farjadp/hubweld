@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { PASSWORD_MAX, PASSWORD_MIN } from "@/lib/password-policy";
 import bcrypt from "bcryptjs";
 import { randomBytes } from "crypto";
 import { getCurrentUser } from "@/lib/current-user";
@@ -27,7 +28,7 @@ const schema = z
     website: z.string().max(300).optional(),
     profile: supplierProfileInput.optional(),
     currentPassword: z.string().optional(),
-    newPassword: z.string().min(8, "New password must be at least 8 characters").optional(),
+    newPassword: z.string().min(PASSWORD_MIN, `New password must be at least ${PASSWORD_MIN} characters`).max(PASSWORD_MAX).optional(),
   })
   .refine((d) => !d.newPassword || !!d.currentPassword, {
     message: "Enter your current password to set a new one",
@@ -40,7 +41,7 @@ export async function PATCH(req: Request) {
 
   const parsed = schema.safeParse(await req.json());
   if (!parsed.success) {
-    const first = parsed.error.errors[0];
+    const first = parsed.error.issues[0];
     return NextResponse.json({ error: first?.message ?? "Invalid input" }, { status: 400 });
   }
   const d = parsed.data;
@@ -111,7 +112,7 @@ export async function DELETE(req: Request) {
   }
 
   const parsed = deleteSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.errors[0]?.message ?? "Invalid input" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
 
   const user = await prisma.user.findUnique({ where: { id: me.id }, include: { welderProfile: true } });
   if (!user) return NextResponse.json({ error: "Account not found" }, { status: 404 });

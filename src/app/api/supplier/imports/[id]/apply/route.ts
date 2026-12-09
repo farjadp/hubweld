@@ -18,7 +18,8 @@ const body = z.object({
  * Apply a previewed batch. PREVIEW → APPLYING is a conditional update, so a
  * double click or two tabs cannot apply it twice.
  */
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const a = await importBatchFor(params.id);
   if ("response" in a) return a.response;
   const { batch, org, me } = a;

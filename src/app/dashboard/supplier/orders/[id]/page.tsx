@@ -15,13 +15,14 @@ const itemStatus = (t: (k: SupKey) => string, s: string) => (`itemStatus_${s}` i
 
 export const dynamic = "force-dynamic";
 
-export default async function SupplierOrderDetailPage({ params }: { params: { id: string } }) {
+export default async function SupplierOrderDetailPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login");
-  const me = session.user as any;
+  const me = session.user;
   const org = await actingOrg(me);
-  const locale = getLocale();
-  const t = getT(supplier, locale);
+  const locale = await getLocale();
+  const t = await getT(supplier, locale);
   if (!canSell(org) && me.role !== "ADMIN") redirect("/dashboard");
 
   const order = await prisma.order.findUnique({

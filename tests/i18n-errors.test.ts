@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
+import { z } from "zod";
 import { localizeError } from "@/lib/i18n/errors";
 import { errorPatterns, errorText } from "@/lib/i18n/messages/errors";
 
@@ -75,5 +76,25 @@ describe("API error translations", () => {
     expect(localizeError("Sign in required", "en")).toBe("Sign in required");
     expect(localizeError("Something brand new", "fa")).toBe("Something brand new");
     expect(localizeError("Sign in required", "fa")).not.toBe("Sign in required");
+  });
+
+  it("translates zod 4 default messages", () => {
+    const first = (schema: z.ZodType, v: unknown) => {
+      const r = schema.safeParse(v);
+      if (r.success) throw new Error("expected a failure");
+      return r.error.issues[0].message;
+    };
+    const samples = [
+      first(z.string().min(3), "a"),
+      first(z.string().max(2), "abc"),
+      first(z.number().min(5), 1),
+      first(z.number().positive(), 0),
+      first(z.array(z.string()).min(1), []),
+      first(z.enum(["a", "b"]), "c"),
+      first(z.string(), undefined),
+      first(z.number().int(), 1.5),
+      first(z.string().email(), "x"),
+    ];
+    for (const m of samples) expect(localizeError(m, "fa"), m).not.toBe(m);
   });
 });

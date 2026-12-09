@@ -12,7 +12,8 @@ export const dynamic = "force-dynamic";
  * Only invited organizations can decline; an open-board browser just doesn't quote.
  * A supplier that already quoted withdraws its quote instead.
  */
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   const org = await actingOrg(me);

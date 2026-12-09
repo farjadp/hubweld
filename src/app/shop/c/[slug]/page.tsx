@@ -14,16 +14,18 @@ const PAGE_SIZE = 48;
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata({ params }: { params: { slug: string } }) {
+export async function generateMetadata(props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   const cat = await prisma.productCategory.findUnique({ where: { slug: params.slug } });
-  const t = getT(shop);
+  const t = await getT(shop);
   if (!cat) return { title: t("categoryMeta") };
   return { title: t("categoryMetaTitle", { name: cat.name }), description: t("categoryMetaDescription", { name: cat.name }) };
 }
 
-export default async function CategoryPage({ params, searchParams }: { params: { slug: string }; searchParams: { page?: string } }) {
-  const currency = getDisplayCurrency();
-  const t = getT(shop);
+export default async function CategoryPage(props: { params: Promise<{ slug: string }>; searchParams: Promise<{ page?: string }> }) {
+  const [params, searchParams] = await Promise.all([props.params, props.searchParams]);
+  const currency = await getDisplayCurrency();
+  const t = await getT(shop);
   const cat = await prisma.productCategory.findUnique({
     where: { slug: params.slug },
     include: { children: true, parent: true },

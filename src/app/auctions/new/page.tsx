@@ -9,15 +9,15 @@ import LotForm from "./LotForm";
 
 export const dynamic = "force-dynamic";
 
-export function generateMetadata() {
-  return { title: getT(lotForm)("metaTitle") };
+export async function generateMetadata() {
+  return { title: (await getT(lotForm))("metaTitle") };
 }
 
 export default async function NewLotPage() {
   const session = await getServerSession(authOptions);
   const me = session?.user as { id: string; role: string } | undefined;
   if (!me) redirect("/login?callbackUrl=/auctions/new");
-  const t = getT(lotForm);
+  const t = await getT(lotForm);
   const org = await actingOrg(me);
   if (!canSell(org)) redirect("/auctions");
   const products = org.supplierApproved

@@ -18,7 +18,7 @@ const DAY = 86_400_000;
 const as = (u: { id: string; role: string; email: string; name: string }) => (caller = u);
 const json = (method: string, body?: unknown) =>
   new Request("http://test/api", { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
-const ctx = (id: string) => ({ params: { id } });
+const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 
 async function supplier(approved = true) {
   const u = await makeUser("SUPPLIER");

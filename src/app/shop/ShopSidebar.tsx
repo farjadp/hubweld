@@ -4,8 +4,8 @@ import { shop } from "@/lib/i18n/messages/shop";
 
 type Cat = { id: string; slug: string; name: string; children: { id: string; slug: string; name: string }[] };
 
-export function ShopSidebar({ categories, activeSlug }: { categories: Cat[]; activeSlug?: string }) {
-  const t = getT(shop);
+export async function ShopSidebar({ categories, activeSlug }: { categories: Cat[]; activeSlug?: string }) {
+  const t = await getT(shop);
   return (
     <aside className="card sticky top-24 h-fit">
       <h3 className="mb-3 text-sm font-bold uppercase tracking-wide text-slate-600">{t("shopByCategory")}</h3>

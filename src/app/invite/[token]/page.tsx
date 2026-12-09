@@ -7,16 +7,17 @@ import { getT } from "@/lib/i18n/server";
 import { auth } from "@/lib/i18n/messages/auth";
 
 export const dynamic = "force-dynamic";
-export function generateMetadata() {
-  return { title: getT(auth)("inviteTitle"), robots: { index: false } };
+export async function generateMetadata() {
+  return { title: (await getT(auth))("inviteTitle"), robots: { index: false } };
 }
 
 /** Landing page for an emailed team invitation. */
-export default async function InvitePage({ params }: { params: { token: string } }) {
+export default async function InvitePage(props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   const invite = await previewInvitation(params.token);
   const session = await getServerSession(authOptions);
   const me = session?.user as { email: string } | undefined;
-  const t = getT(auth);
+  const t = await getT(auth);
   const back = encodeURIComponent(`/invite/${params.token}`);
 
   // Split around the email so it can stay bold inside the translated sentence.

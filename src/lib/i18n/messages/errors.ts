@@ -25,6 +25,9 @@ export const errorText: Record<string, string> = {
   "Invalid url": "نشانی اینترنتی معتبر نیست.",
   "Invalid date": "تاریخ معتبر نیست.",
   "Expected integer, received float": "یک عدد صحیح وارد کنید.",
+  // zod 4 wording
+  "Invalid email address": "ایمیل معتبر نیست.",
+  "Invalid URL": "نشانی اینترنتی معتبر نیست.",
 
   // Account and sign-up
   "Enter your current password to set a new one": "برای تعیین رمز عبور جدید، رمز عبور فعلی را وارد کنید.",
@@ -37,6 +40,9 @@ export const errorText: Record<string, string> = {
   "Agree to the Terms of Service to create an account.": "برای ساخت حساب، شرایط استفاده از خدمات را بپذیرید.",
   "Email already registered": "این ایمیل قبلاً ثبت شده است.",
   "Enter a valid email address": "یک ایمیل معتبر وارد کنید.",
+  "Use at least 10 characters for your password.": "رمز عبور باید دست‌کم ۱۰ نویسه باشد.",
+  "Invalid JSON body": "اطلاعات ارسال‌شده معتبر نیست.",
+  "Registration failed": "ثبت‌نام انجام نشد. دوباره تلاش کنید.",
 
   // Blocks and reports
   "You can't block yourself.": "نمی‌توانید خودتان را مسدود کنید.",
@@ -288,6 +294,21 @@ export const errorPatterns: { re: RegExp; fa: (m: RegExpMatchArray) => string }[
   { re: /^Number must be less than (-?[\d.]+)$/, fa: (m) => `عدد باید کمتر از ${n(m[1])} باشد.` },
   { re: /^Array must contain at least (\d+) element\(s\)$/, fa: (m) => `دست‌کم ${n(m[1])} مورد لازم است.` },
   { re: /^Array must contain at most (\d+) element\(s\)$/, fa: (m) => `حداکثر ${n(m[1])} مورد مجاز است.` },
+  // zod 4 wording (v0.3.0 moved to zod 4; the zod 3 patterns above stay for safety)
+  { re: /^Too small: expected string to have >=(\d+) characters?$/, fa: (m) => `دست‌کم ${n(m[1])} نویسه وارد کنید.` },
+  { re: /^Too big: expected string to have <=(\d+) characters?$/, fa: (m) => `حداکثر ${n(m[1])} نویسه مجاز است.` },
+  { re: /^Too (?:small|big): expected string to have exactly (\d+) characters?$/, fa: (m) => `دقیقاً ${n(m[1])} نویسه وارد کنید.` },
+  { re: /^Too small: expected number to be >=(-?[\d.]+)$/, fa: (m) => `عدد باید دست‌کم ${n(m[1])} باشد.` },
+  { re: /^Too big: expected number to be <=(-?[\d.]+)$/, fa: (m) => `عدد باید حداکثر ${n(m[1])} باشد.` },
+  { re: /^Too small: expected number to be >(-?[\d.]+)$/, fa: (m) => `عدد باید بیشتر از ${n(m[1])} باشد.` },
+  { re: /^Too big: expected number to be <(-?[\d.]+)$/, fa: (m) => `عدد باید کمتر از ${n(m[1])} باشد.` },
+  { re: /^Too small: expected array to have >=(\d+) items?$/, fa: (m) => `دست‌کم ${n(m[1])} مورد لازم است.` },
+  { re: /^Too big: expected array to have <=(\d+) items?$/, fa: (m) => `حداکثر ${n(m[1])} مورد مجاز است.` },
+  { re: /^Invalid option: expected one of .+$/, fa: () => "یکی از گزینه‌های موجود را انتخاب کنید." },
+  { re: /^Invalid input: expected \w+, received undefined$/, fa: () => "این فیلد الزامی است." },
+  { re: /^Invalid input: expected int, received number$/, fa: () => "یک عدد صحیح وارد کنید." },
+  { re: /^Invalid input: expected \w+, received \w+$/, fa: () => "نوع مقدار واردشده درست نیست." },
+  { re: /^Invalid input: expected .+$/, fa: () => "مقدار واردشده معتبر نیست." },
   { re: /^Invalid enum value\. Expected .+$/, fa: () => "یکی از گزینه‌های موجود را انتخاب کنید." },
   { re: /^Invalid literal value, expected .+$/, fa: () => "مقدار واردشده معتبر نیست." },
   { re: /^Expected \w+, received \w+$/, fa: () => "نوع مقدار واردشده درست نیست." },

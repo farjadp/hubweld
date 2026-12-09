@@ -111,7 +111,7 @@ export async function POST(req: Request) {
 
   const parsed = requestInput.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.errors[0]?.message ?? "Invalid input" }, { status: 400 });
+    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
   const d = parsed.data;
   const problem = closingTimeProblem(d.closesAt);

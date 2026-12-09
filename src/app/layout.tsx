@@ -65,10 +65,10 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const currency = getDisplayCurrency();
-  const locale = getLocale();
-  const t = getT(shell, locale);
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const currency = await getDisplayCurrency();
+  const locale = await getLocale();
+  const t = await getT(shell, locale);
   const appLinks = getAppLinks();
   const orgLd = {
     "@context": "https://schema.org",

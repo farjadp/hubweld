@@ -13,7 +13,8 @@ function parseGallery(json?: string | null): string[] {
   catch { return []; }
 }
 
-export default async function WelderPage({ params }: { params: { id: string } }) {
+export default async function WelderPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const welder = await prisma.user.findFirst({
     where: { id: params.id, role: "WELDER", banned: false },
     include: { welderProfile: true, receivedReviews: { include: { author: true }, orderBy: { createdAt: "desc" }, take: 10 } },
