@@ -7,6 +7,10 @@ import { formatAmount, formatCents } from "@/lib/money";
 import { getDisplayCurrency } from "@/lib/currency.server";
 import { BASE_CURRENCY } from "@/lib/currency";
 import AddToCartButton from "./AddToCartButton";
+import RequestQuoteForm from "./RequestQuoteForm";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { actingOrg, hasScope } from "@/lib/org";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +31,14 @@ export default async function ProductPage({ params }: { params: { slug: string }
     include: { supplier: { include: { supplierProfile: true } }, category: { include: { parent: true } } },
   });
   if (!p || p.status !== "ACTIVE") notFound();
+
+  // "Request a quote" for buyers; hidden from the seller's own team and from
+  // members without the Buy permission. Signed-out visitors get a sign-in prompt.
+  const session = await getServerSession(authOptions);
+  const viewer = session?.user as { id: string; role: string; city?: string | null } | undefined;
+  const buyerOrg = viewer && viewer.role !== "WELDER" ? await actingOrg(viewer) : null;
+  const showQuote = !viewer || (!!buyerOrg && hasScope(buyerOrg, "BUY") && buyerOrg.orgId !== p.organizationId);
+  const viewerCity = viewer ? (await prisma.user.findUnique({ where: { id: viewer.id }, select: { city: true } }))?.city ?? "" : "";
 
   const related = await prisma.product.findMany({
     where: { categoryId: p.categoryId, status: "ACTIVE", NOT: { id: p.id } },
@@ -103,8 +115,9 @@ export default async function ProductPage({ params }: { params: { slug: string }
             {p.warrantyMonths > 0 && <> · {p.warrantyMonths}-month warranty</>}
           </div>
 
-          <div className="mt-6">
+          <div className="mt-6 space-y-2">
             <AddToCartButton productId={p.id} maxStock={p.stock} />
+            {showQuote && <RequestQuoteForm productId={p.id} signedIn={!!viewer} defaultCity={viewerCity} defaultRegion="" />}
           </div>
 
           <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-100 p-4 text-sm">

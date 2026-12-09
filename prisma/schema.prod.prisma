@@ -179,6 +179,7 @@ model Product {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   cartItems   CartItem[]
+  requestedIn RequestItem[] @relation("RequestedProducts")
 
   /// Manufacturer part number as the supplier wrote it (catalogue-parts §2).
   partNumber      String   @default("")
@@ -565,12 +566,19 @@ model Request {
   closesAt           DateTime
   extended           Boolean   @default(false) // closesAt may be pushed back once
   status             String    @default("OPEN") // OPEN | CLOSED | AWARDED | CANCELLED
+  /// RQ-2026-0001; null only on rows created before sourcing v2.1 and not yet backfilled.
+  number             String?   @unique
+  /// OPEN: every approved supplier. INVITED: only the invited organizations, until openToAllAfter.
+  visibility         String    @default("OPEN")
+  openToAllAfter     DateTime?
+  origin             String    @default("FORM") // FORM | PRODUCT | CART | BOM
   awardedQuoteId     String?   @unique
   orderId            String?   @unique
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
   items              RequestItem[]
   quotes             Quote[]
+  invites            RequestInvite[]
 
   @@index([status, closesAt])
   @@index([buyerId])
@@ -587,7 +595,37 @@ model RequestItem {
   quantity    Int
   conditions  String      @default("NEW") // CSV of accepted: NEW | REFURBISHED | USED
   sortOrder   Int         @default(0)
+  /// normalisePart(partNumber), for matching against the catalogue.
+  partKey     String      @default("")
+  /// The listed product this line asks about (product page, cart, BOM match).
+  productId   String?
+  product     Product?    @relation("RequestedProducts", fields: [productId], references: [id], onDelete: SetNull)
   quoteLines  QuoteLine[]
+
+  @@index([partKey])
+}
+
+/// An organization asked to quote on an INVITED request.
+model RequestInvite {
+  id            String       @id @default(cuid())
+  requestId     String
+  request       Request      @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  supplierOrgId String
+  supplierOrg   Organization @relation("RequestInvites", fields: [supplierOrgId], references: [id], onDelete: Cascade)
+  status        String       @default("INVITED") // INVITED | VIEWED | QUOTED | DECLINED
+  declineReason String       @default("") // NO_STOCK | PRICE | LEAD_TIME | NOT_OUR_LINE | OTHER
+  declineNote   String       @default("")
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@unique([requestId, supplierOrgId])
+  @@index([supplierOrgId, status])
+}
+
+/// Named counters for human-readable numbers (RQ-2026-0001).
+model Sequence {
+  key   String @id
+  value Int    @default(0)
 }
 
 model Quote {
@@ -671,6 +709,7 @@ model Organization {
   payouts            SupplierPayout[] @relation("SupplierOrgPayouts")
   requests           Request[]        @relation("BuyerOrgRequests")
   quotes             Quote[]          @relation("SupplierOrgQuotes")
+  requestInvites     RequestInvite[]  @relation("RequestInvites")
   importBatches      ImportBatch[]
 }
 

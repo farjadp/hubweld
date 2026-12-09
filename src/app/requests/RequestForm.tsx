@@ -70,6 +70,7 @@ export default function RequestForm({ initial, requestId }: { initial: RequestFo
         partNumber: i.partNumber,
         quantity: Number(i.quantity),
         conditions: i.conditions,
+        productId: i.productId ?? null,
       })),
     };
     try {

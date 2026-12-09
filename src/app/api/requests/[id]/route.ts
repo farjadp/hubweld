@@ -5,6 +5,8 @@ import { actingOrg, buyerOrgIdFor } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import { isBlockedBetween } from "@/lib/blocks";
 import { notifyUsers } from "@/lib/push";
+import { markInviteViewed } from "@/lib/sourcing";
+import { normalisePart } from "@/lib/parts";
 import {
   MAX_EXTENSION_DAYS,
   canEdit,
@@ -31,7 +33,9 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
   const counts = await completedOrderCounts(prisma, r.quotes.map((q) => q.supplierId));
   const org = await actingOrg(me);
   const view = requestForViewer(r, viewerFor(me, org), { blocked, completedOrders: counts });
-  return view ? NextResponse.json(view) : NOT_FOUND();
+  if (!view) return NOT_FOUND();
+  if (view.viewer.invited) await markInviteViewed(r.id, org.orgId);
+  return NextResponse.json(view);
 }
 
 const extendInput = z.object({ extendDays: z.number().int().min(1).max(MAX_EXTENSION_DAYS) });
@@ -83,6 +87,8 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       // Re-checked inside the transaction: a quote may have arrived meanwhile.
       const quotes = await tx.quote.count({ where: { requestId: r.id, status: { not: "WITHDRAWN" } } });
       if (quotes > 0) throw new Error("QUOTED");
+      // A line may keep the product it was linked to, never gain a new one.
+      const linked = new Set((await tx.requestItem.findMany({ where: { requestId: r.id, productId: { not: null } }, select: { productId: true } })).map((i) => i.productId));
       await tx.requestItem.deleteMany({ where: { requestId: r.id } });
       await tx.request.update({
         where: { id: r.id },
@@ -99,7 +105,18 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
           incoterm: d.incoterm,
           photosJson: JSON.stringify(d.photos),
           closesAt: d.closesAt,
-          items: { create: d.items.map((i, n) => ({ ...i, sortOrder: n })) },
+          items: {
+            create: d.items.map((i, n) => ({
+              description: i.description,
+              brand: i.brand,
+              partNumber: i.partNumber,
+              quantity: i.quantity,
+              conditions: i.conditions,
+              sortOrder: n,
+              productId: i.productId && linked.has(i.productId) ? i.productId : null,
+              partKey: normalisePart(i.partNumber),
+            })),
+          },
         },
       });
     });

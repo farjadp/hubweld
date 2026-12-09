@@ -23,6 +23,28 @@ export const CONDITIONS = ["NEW", "REFURBISHED", "USED"] as const;
 export type Condition = (typeof CONDITIONS)[number];
 export const INCOTERMS = ["ANY", "EXW", "FCA", "DAP", "DDP"] as const;
 
+export const VISIBILITIES = ["OPEN", "INVITED"] as const;
+export type Visibility = (typeof VISIBILITIES)[number];
+export const ORIGINS = ["FORM", "PRODUCT", "CART", "BOM"] as const;
+export const INVITE_STATUSES = ["INVITED", "VIEWED", "QUOTED", "DECLINED"] as const;
+export const DECLINE_REASONS = ["NO_STOCK", "PRICE", "LEAD_TIME", "NOT_OUR_LINE", "OTHER"] as const;
+export type DeclineReason = (typeof DECLINE_REASONS)[number];
+export const DECLINE_REASON_LABEL: Record<DeclineReason, string> = {
+  NO_STOCK: "No stock",
+  PRICE: "Can't meet the price",
+  LEAD_TIME: "Can't meet the date",
+  NOT_OUR_LINE: "Not a product we carry",
+  OTHER: "Other",
+};
+export const INVITE_STATUS_LABEL: Record<(typeof INVITE_STATUSES)[number], string> = {
+  INVITED: "Not viewed yet",
+  VIEWED: "Viewed",
+  QUOTED: "Quoted",
+  DECLINED: "Declined",
+};
+/** At most this many organizations on one invited request. */
+export const MAX_INVITES = 20;
+
 export const CONDITION_LABEL: Record<Condition, string> = { NEW: "New", REFURBISHED: "Refurbished", USED: "Used" };
 export const INCOTERM_LABEL: Record<(typeof INCOTERMS)[number], string> = {
   ANY: "Any terms",
@@ -80,6 +102,29 @@ export function canEdit(r: { status: string; closesAt: Date }, quoteCount: numbe
   return effectiveStatus(r, now) === "OPEN" && quoteCount === 0;
 }
 
+/**
+ * Is the request on the open board? OPEN requests always are; an INVITED one
+ * joins the board at openToAllAfter, if the buyer set one.
+ */
+export function openToAll(r: { visibility: string; openToAllAfter: Date | null }, now: Date = new Date()): boolean {
+  return r.visibility !== "INVITED" || (!!r.openToAllAfter && r.openToAllAfter.getTime() <= now.getTime());
+}
+
+/**
+ * The Prisma filter for "requests this supplier organization may see on the
+ * board": open to all, or it was invited. Combine with AND, never spread,
+ * so it does not collide with a search OR.
+ */
+export function visibleToSupplier(orgId: string, now: Date = new Date()) {
+  return {
+    OR: [
+      { visibility: "OPEN" },
+      { openToAllAfter: { lte: now } },
+      { invites: { some: { supplierOrgId: orgId } } },
+    ],
+  };
+}
+
 // ─── Who may do what ────────────────────────────────────────────────────
 
 /**
@@ -129,6 +174,8 @@ export const itemInput = z.object({
   partNumber: z.string().trim().max(120).default(""),
   quantity: z.number().int().min(1).max(1_000_000),
   conditions: conditionsCsv.default(["NEW"]),
+  /** A listed product this line asks about; checked by the server. */
+  productId: z.string().min(1).nullable().optional(),
 });
 
 export const requestInput = z.object({
@@ -145,8 +192,45 @@ export const requestInput = z.object({
   photos: z.array(uploadUrl).max(MAX_PHOTOS).default([]),
   closesAt: z.coerce.date(),
   items: z.array(itemInput).min(1, "Add at least one item").max(MAX_ITEMS),
+  /** OPEN: every approved supplier. INVITED: only `invites`, until `openToAllAfter`. */
+  visibility: z.enum(VISIBILITIES).default("OPEN"),
+  /** Supplier organization ids. */
+  invites: z.array(z.string().min(1)).max(MAX_INVITES).default([]),
+  /** When an INVITED request joins the open board; null or absent keeps it invited only. */
+  openToAllAfter: z.coerce.date().nullable().optional(),
 });
 export type RequestInput = z.infer<typeof requestInput>;
+
+/** Rules on visibility and invites that zod cannot express alone. null if fine. */
+export function visibilityProblem(d: { visibility: string; invites: string[]; openToAllAfter?: Date | null; closesAt: Date }): string | null {
+  if (d.visibility === "INVITED" && d.invites.length === 0) return "Invite at least one supplier, or post the request to everyone.";
+  if (d.visibility === "OPEN" && d.invites.length > 0) return "Invites only apply to an invited request.";
+  if (d.openToAllAfter && d.openToAllAfter.getTime() >= d.closesAt.getTime()) return "Open the request to everyone before it closes.";
+  return null;
+}
+
+export const declineInput = z.object({
+  reason: z.enum(DECLINE_REASONS),
+  note: z.string().trim().max(500).default(""),
+});
+
+/** Quote-from-a-product-page form. */
+export const productQuoteInput = z.object({
+  quantity: z.number().int().min(1).max(1_000_000),
+  neededBy: z.coerce.date().nullable().optional(),
+  note: z.string().trim().max(2000).default(""),
+  shipCity: z.string().trim().min(1, "Where does it ship to?").max(120),
+  shipRegion: z.string().trim().max(60).default(""),
+  shipCountry: z.string().trim().min(2).max(60).default("CA"),
+  /** Hours after which other suppliers may quote too; null keeps it with this seller. */
+  openToAllAfterHours: z.number().int().min(0).max(24 * 14).nullable().default(null),
+});
+
+/** Cart → "Ask for quotes instead". */
+export const cartQuoteInput = productQuoteInput.omit({ quantity: true });
+
+/** Default time a product or cart request stays open. */
+export const QUICK_REQUEST_DAYS = 3;
 
 /** null if fine, otherwise the message to show. */
 export function closingTimeProblem(closesAt: Date, now: Date = new Date()): string | null {
@@ -368,6 +452,7 @@ export async function cancelRequest(tx: Tx, requestId: string): Promise<string[]
 
 export const requestInclude = {
   items: { orderBy: { sortOrder: "asc" } },
+  invites: { orderBy: { createdAt: "asc" }, include: { supplierOrg: { select: { name: true } } } },
   buyer: { select: { id: true, name: true, supplierProfile: { select: { businessName: true } } } },
   quotes: {
     orderBy: { createdAt: "asc" },
@@ -406,8 +491,19 @@ export type QuoteView = {
   }>;
 };
 
+export type InviteView = { orgId: string; name: string; status: string; declineReason: string; declineNote: string };
+
 export type RequestView = {
   id: string;
+  /** RQ-2026-0001; the id's tail for rows from before numbers. */
+  number: string;
+  visibility: string;
+  /** On the open board now (always true for OPEN requests). */
+  openToAll: boolean;
+  openToAllAfter: string | null;
+  origin: string;
+  /** The buyer and admins: every invite. An invited supplier: its own. Others: none. */
+  invites: InviteView[];
   title: string;
   description: string;
   buyerName: string;
@@ -424,11 +520,16 @@ export type RequestView = {
   status: RequestStatus;
   createdAt: string;
   orderId: string | null;
-  items: Array<{ id: string; description: string; brand: string; partNumber: string; quantity: number; conditions: Condition[] }>;
+  items: Array<{ id: string; description: string; brand: string; partNumber: string; quantity: number; conditions: Condition[]; productId: string | null }>;
   quoteCount: number;
   quotes: QuoteView[]; // the buyer and admin: all; a supplier: only its own
-  viewer: { isBuyer: boolean; isAdmin: boolean; isSupplier: boolean; myQuoteId: string | null };
+  viewer: { isBuyer: boolean; isAdmin: boolean; isSupplier: boolean; myQuoteId: string | null; invited: boolean };
 };
+
+/** A display number for any request, including ones from before numbering. */
+export function requestNumber(r: { id: string; number: string | null }): string {
+  return r.number ?? `RQ-${r.id.slice(-6).toUpperCase()}`;
+}
 
 function parsePhotos(json: string): string[] {
   try {
@@ -463,9 +564,13 @@ export function requestForViewer(
   const myQuote = r.quotes.find(mine) ?? null;
   const isSupplier = !!viewer.sellerOrgId && !isBuyer;
 
+  const myInvite = viewer.sellerOrgId ? r.invites.find((i) => i.supplierOrgId === viewer.sellerOrgId) ?? null : null;
+  const onBoard = openToAll(r, now);
   if (!isBuyer && !isAdmin) {
     if (!isSupplier || opts.blocked) return null;
     if (status !== "OPEN" && !myQuote) return null;
+    // An invited request is private to the invited until it opens to all.
+    if (!onBoard && !myInvite && !myQuote) return null;
   }
 
   const live = r.quotes.filter((q) => q.status !== "WITHDRAWN");
@@ -502,8 +607,22 @@ export function requestForViewer(
     };
   });
 
+  const inviteView = (i: (typeof r.invites)[number]): InviteView => ({
+    orgId: i.supplierOrgId,
+    name: i.supplierOrg.name,
+    status: i.status,
+    declineReason: i.declineReason,
+    declineNote: i.declineNote,
+  });
+
   return {
     id: r.id,
+    number: requestNumber(r),
+    visibility: r.visibility,
+    openToAll: onBoard,
+    openToAllAfter: r.openToAllAfter?.toISOString() ?? null,
+    origin: r.origin,
+    invites: isBuyer || isAdmin ? r.invites.map(inviteView) : myInvite ? [inviteView(myInvite)] : [],
     title: r.title,
     description: r.description,
     buyerName: isBuyer || isAdmin ? r.buyer.supplierProfile?.businessName || r.buyer.name : "HubWeld buyer",
@@ -527,10 +646,11 @@ export function requestForViewer(
       partNumber: i.partNumber,
       quantity: i.quantity,
       conditions: i.conditions.split(",").filter(Boolean) as Condition[],
+      productId: i.productId,
     })),
     quoteCount: live.length,
     quotes,
-    viewer: { isBuyer, isAdmin, isSupplier, myQuoteId: myQuote?.id ?? null },
+    viewer: { isBuyer, isAdmin, isSupplier, myQuoteId: myQuote?.id ?? null, invited: !!myInvite },
   };
 }
 

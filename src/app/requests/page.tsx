@@ -8,6 +8,7 @@ import { actingOrg, canSell } from "@/lib/org";
 import { contains } from "@/lib/search";
 import { hiddenUserIds } from "@/lib/blocks";
 import { closesIn } from "./format";
+import { requestNumber, visibleToSupplier } from "@/lib/requests";
 
 export const dynamic = "force-dynamic";
 
@@ -53,14 +54,21 @@ export default async function RequestBoardPage({ searchParams }: { searchParams:
       closesAt: soon ? { gt: now, lte: new Date(now.getTime() + 48 * 3_600_000) } : { gt: now },
       buyerId: { notIn: [me.id, ...hidden] },
       NOT: { buyerOrgId: org.orgId },
-      ...(q
-        ? {
-            OR: [
-              { title: contains(q) },
-              { items: { some: { OR: [{ description: contains(q) }, { partNumber: contains(q) }, { brand: contains(q) }] } } },
-            ],
-          }
-        : {}),
+      AND: [
+        // Invited requests reach only the invited until they open to all.
+        visibleToSupplier(org.orgId, now),
+        ...(q
+          ? [
+              {
+                OR: [
+                  { title: contains(q) },
+                  { number: contains(q) },
+                  { items: { some: { OR: [{ description: contains(q) }, { partNumber: contains(q) }, { brand: contains(q) }] } } },
+                ],
+              },
+            ]
+          : []),
+      ],
     },
     orderBy: [{ closesAt: "asc" }, { id: "asc" }],
     take: 60,
@@ -68,8 +76,10 @@ export default async function RequestBoardPage({ searchParams }: { searchParams:
       items: { orderBy: { sortOrder: "asc" }, take: 3, select: { description: true, quantity: true } },
       _count: { select: { items: true } },
       quotes: { where: { supplierOrgId: org.orgId, status: { not: "WITHDRAWN" } }, select: { id: true } },
+      invites: { where: { supplierOrgId: org.orgId }, select: { status: true } },
     },
   });
+  requests.sort((a, b) => Number(b.invites.length > 0) - Number(a.invites.length > 0));
 
   return (
     <div className="py-6">
@@ -112,8 +122,18 @@ export default async function RequestBoardPage({ searchParams }: { searchParams:
             <li key={r.id}>
               <Link href={`/requests/${r.id}`} className="card block h-full transition-colors hover:border-slate-400">
                 <div className="flex items-start justify-between gap-3">
-                  <h2 className="font-bold text-slate-900">{r.title}</h2>
-                  {r.quotes.length > 0 && <span className="badge shrink-0 bg-green-600/15 text-green-700">Quoted</span>}
+                  <div>
+                    <div className="font-mono text-[11px] uppercase tracking-wider text-slate-500">{requestNumber(r)}</div>
+                    <h2 className="font-bold text-slate-900">{r.title}</h2>
+                  </div>
+                  <div className="flex shrink-0 gap-1">
+                    {r.invites[0] && r.invites[0].status !== "QUOTED" && (
+                      <span className={`badge ${r.invites[0].status === "DECLINED" ? "bg-slate-200 text-slate-600" : "bg-brand/10 text-brand"}`}>
+                        {r.invites[0].status === "DECLINED" ? "Declined" : "Invited"}
+                      </span>
+                    )}
+                    {r.quotes.length > 0 && <span className="badge bg-green-600/15 text-green-700">Quoted</span>}
+                  </div>
                 </div>
                 <ul className="mt-2 space-y-0.5 text-sm text-slate-600">
                   {r.items.map((i, n) => (

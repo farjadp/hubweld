@@ -6,6 +6,9 @@ import { formatAmount } from "@/lib/money";
 import { orderCurrencies, quoteCart } from "@/lib/order-pricing";
 import Link from "next/link";
 import CartItems from "./CartItems";
+import AskForQuotes from "./AskForQuotes";
+import { actingOrg, hasScope } from "@/lib/org";
+import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +31,11 @@ export default async function CartPage() {
   });
   const totals = cartTotals(items, {}, quote?.ok ? quote.shipping : undefined);
   const formatCents = (c: number) => formatAmount(c, currency);
+  // Asking for quotes needs the Buy permission; own listings are left out by the API.
+  const org = me.role === "WELDER" ? null : await actingOrg(me);
+  const sellers = new Set(cart.items.filter((i) => i.product.status === "ACTIVE" && i.product.organizationId !== org?.orgId).map((i) => i.product.organizationId));
+  const canAsk = !!org && hasScope(org, "BUY") && sellers.size > 0;
+  const myCity = canAsk ? (await prisma.user.findUnique({ where: { id: me.id }, select: { city: true } }))?.city ?? "" : "";
 
   return (
     <div>
@@ -50,6 +58,7 @@ export default async function CartPage() {
             <div className="my-3 h-px bg-slate-100" />
             <Row label="Total before tax" value={formatCents(totals.totalCents)} bold />
             <Link href="/checkout" className="btn-primary mt-4 block text-center">Proceed to Checkout</Link>
+            {canAsk && <AskForQuotes sellerCount={sellers.size} defaultCity={myCity} />}
             <Link href="/shop" className="btn-secondary mt-2 block text-center">Continue shopping</Link>
             <p className="mt-3 text-xs text-slate-500">Approved business buyers can switch to Net 30 terms at checkout.</p>
           </aside>

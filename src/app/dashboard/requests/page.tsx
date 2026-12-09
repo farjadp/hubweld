@@ -1,3 +1,4 @@
+import { requestNumber } from "@/lib/requests";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
@@ -34,7 +35,7 @@ export default async function MyRequestsPage() {
           where: { supplierOrgId: org.orgId },
           orderBy: { updatedAt: "desc" },
           take: 100,
-          include: { request: { select: { id: true, title: true, status: true, closesAt: true, shipCity: true } } },
+          include: { request: { select: { id: true, number: true, title: true, status: true, closesAt: true, shipCity: true } } },
         })
       : Promise.resolve([]),
   ]);
@@ -64,6 +65,7 @@ export default async function MyRequestsPage() {
                   <li key={q.id}>
                     <Link href={`/requests/${q.request.id}`} className="card flex flex-wrap items-center justify-between gap-3 p-4 hover:border-slate-400">
                       <div>
+                        <div className="font-mono text-[11px] uppercase tracking-wider text-slate-500">{requestNumber(q.request)}</div>
                         <div className="font-bold text-slate-900">{q.request.title}</div>
                         <div className="text-xs text-slate-500">{q.request.shipCity} · {rs === "OPEN" ? closesIn(q.request.closesAt, now) : STATUS_LABEL[rs]}</div>
                       </div>
@@ -95,6 +97,7 @@ export default async function MyRequestsPage() {
                   <li key={r.id}>
                     <Link href={`/requests/${r.id}`} className="card flex flex-wrap items-center justify-between gap-3 p-4 hover:border-slate-400">
                       <div>
+                        <div className="font-mono text-[11px] uppercase tracking-wider text-slate-500">{requestNumber(r)}</div>
                         <div className="font-bold text-slate-900">{r.title}</div>
                         <div className="text-xs text-slate-500">
                           {r._count.items} item{r._count.items === 1 ? "" : "s"} · {r._count.quotes} quote{r._count.quotes === 1 ? "" : "s"}

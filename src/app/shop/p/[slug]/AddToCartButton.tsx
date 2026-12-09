@@ -45,7 +45,7 @@ export default function AddToCartButton({ productId, maxStock }: { productId: st
         </div>
         <button onClick={add} disabled={loading} className="btn-primary flex-1">{loading ? "Adding..." : "Add to Cart"}</button>
       </div>
-      <button type="button" onClick={quote} disabled={loading} className="btn-secondary w-full">Request Quote / Net 30</button>
+      <button type="button" onClick={quote} disabled={loading} className="btn-secondary w-full">Buy on Net 30 terms</button>
       {msg && <p className="text-sm text-brand">{msg}</p>}
     </div>
   );

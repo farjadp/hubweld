@@ -11,7 +11,9 @@ import { asCurrency } from "@/lib/currency";
 import { feeRates } from "@/lib/commission";
 import {
   CONDITION_LABEL,
+  DECLINE_REASON_LABEL,
   INCOTERM_LABEL,
+  INVITE_STATUS_LABEL,
   canEdit as canEditRequest,
   completedOrderCounts,
   requestForViewer,
@@ -23,6 +25,8 @@ import { closesIn, QUOTE_STATUS_LABEL, STATUS_LABEL, STATUS_STYLE } from "../for
 import QuoteForm from "./QuoteForm";
 import AwardButton from "./AwardButton";
 import RequestActions from "./RequestActions";
+import { DeclineForm, OpenToAllButton } from "./InviteActions";
+import { markInviteViewed } from "@/lib/sourcing";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +44,7 @@ export default async function RequestPage({ params }: { params: { id: string } }
   const org = await actingOrg(me);
   const view = requestForViewer(r, viewerFor(me, org), { blocked, completedOrders: counts });
   if (!view) notFound();
+  if (view.viewer.invited) await markInviteViewed(r.id, org.orgId);
 
   const { isBuyer, isAdmin, isSupplier, myQuoteId } = view.viewer;
   const owner = isBuyer || isAdmin;
@@ -76,7 +81,8 @@ export default async function RequestPage({ params }: { params: { id: string } }
               <Link href={owner ? "/dashboard/requests" : "/requests"} className="text-sm text-slate-500 hover:text-slate-900">
                 ← {owner ? "My requests" : "Request Board"}
               </Link>
-              <h1 className="mt-1 text-3xl font-black tracking-tight">{view.title}</h1>
+              <div className="mt-1 font-mono text-xs uppercase tracking-wider text-slate-500">{view.number}</div>
+              <h1 className="text-3xl font-black tracking-tight">{view.title}</h1>
               <p className="mt-1 text-sm text-slate-500">Posted {date(view.createdAt)} by {view.buyerName}</p>
             </div>
             <span className={`badge ${STATUS_STYLE[view.status]}`}>{STATUS_LABEL[view.status]}</span>
@@ -99,6 +105,59 @@ export default async function RequestPage({ params }: { params: { id: string } }
             </div>
           )}
         </header>
+
+        {owner && view.invites.length > 0 && (
+          <section className="card">
+            <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="font-bold">Invited suppliers</h2>
+                <p className="text-sm text-slate-600">
+                  {view.invites.length} invited
+                  {(["QUOTED", "DECLINED", "VIEWED", "INVITED"] as const).map((st) => {
+                    const n = view.invites.filter((i) => i.status === st).length;
+                    return n ? ` · ${n} ${INVITE_STATUS_LABEL[st].toLowerCase()}` : "";
+                  })}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {view.openToAll
+                    ? "Open to every verified supplier."
+                    : view.openToAllAfter
+                      ? `Only invited suppliers can see it until ${date(view.openToAllAfter)}, then every verified supplier can quote.`
+                      : "Only invited suppliers can see it."}
+                </p>
+              </div>
+              {isBuyer && open && !view.openToAll && <OpenToAllButton requestId={view.id} />}
+            </div>
+            <ul className="divide-y divide-slate-100 text-sm">
+              {view.invites.map((i) => (
+                <li key={i.orgId} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
+                  <span className="font-semibold text-slate-900">{i.name}</span>
+                  <span className={i.status === "DECLINED" ? "text-slate-500" : i.status === "QUOTED" ? "font-semibold text-green-700" : "text-slate-600"}>
+                    {INVITE_STATUS_LABEL[i.status as keyof typeof INVITE_STATUS_LABEL] ?? i.status}
+                    {i.status === "DECLINED" && i.declineReason && ` — ${DECLINE_REASON_LABEL[i.declineReason as keyof typeof DECLINE_REASON_LABEL] ?? i.declineReason}`}
+                    {i.status === "DECLINED" && i.declineNote && `: ${i.declineNote}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {isSupplier && view.viewer.invited && !myQuote && (
+          <section className="card border-brand/30">
+            <h2 className="font-bold">The buyer invited your company to quote</h2>
+            {view.invites[0]?.status === "DECLINED" ? (
+              <p className="mt-1 text-sm text-slate-600">
+                You declined ({DECLINE_REASON_LABEL[view.invites[0].declineReason as keyof typeof DECLINE_REASON_LABEL] ?? "no reason"}). You can still quote below while the request is open.
+              </p>
+            ) : (
+              <>
+                <p className="mt-1 mb-3 text-sm text-slate-600">Quote below, or decline so the buyer can move on.</p>
+                {open && mayQuote && <DeclineForm requestId={view.id} />}
+              </>
+            )}
+          </section>
+        )}
 
         <section className="card">
           <h2 className="mb-3 font-bold">Items</h2>

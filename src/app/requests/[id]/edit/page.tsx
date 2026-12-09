@@ -48,6 +48,7 @@ export default async function EditRequestPage({ params }: { params: { id: string
       partNumber: i.partNumber,
       quantity: String(i.quantity),
       conditions: i.conditions.split(",").filter(Boolean) as Condition[],
+      productId: i.productId,
     })),
   };
 

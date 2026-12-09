@@ -8,7 +8,7 @@ import { notifyUsers } from "@/lib/push";
 import { formatAmount } from "@/lib/money";
 import { asCurrency } from "@/lib/currency";
 import { consume, LIMITS, tooManyMessage } from "@/lib/rate-limit";
-import { canQuote, quoteInput, quoteProblem, quoteSubtotal, supplierMayQuote } from "@/lib/requests";
+import { canQuote, openToAll, quoteInput, quoteProblem, quoteSubtotal, supplierMayQuote } from "@/lib/requests";
 
 export const dynamic = "force-dynamic";
 
@@ -29,9 +29,17 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
 
   const r = await prisma.request.findUnique({
     where: { id: params.id },
-    include: { items: { select: { id: true, quantity: true, conditions: true } } },
+    include: {
+      items: { select: { id: true, quantity: true, conditions: true } },
+      invites: { where: { supplierOrgId: org.orgId }, select: { id: true } },
+      quotes: { where: { supplierOrgId: org.orgId }, select: { id: true } },
+    },
   });
   if (!r || r.buyerId === me.id || r.buyerOrgId === org.orgId || (await isBlockedBetween(me.id, r.buyerId))) {
+    return NextResponse.json({ error: "Request not found" }, { status: 404 });
+  }
+  // An invited request answers 404 to anyone not invited, until it opens to all.
+  if (!openToAll(r) && r.invites.length === 0 && r.quotes.length === 0) {
     return NextResponse.json({ error: "Request not found" }, { status: 404 });
   }
   if (!canQuote(r)) return NextResponse.json({ error: "Request is closed" }, { status: 400 });
@@ -82,6 +90,8 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
         subtotalCents,
         status: "SUBMITTED",
       };
+      // An invited organization that quotes (even after declining) is QUOTED.
+      await tx.requestInvite.updateMany({ where: { requestId: r.id, supplierOrgId: org.orgId }, data: { status: "QUOTED", declineReason: "", declineNote: "" } });
       if (existing) {
         await tx.quoteLine.deleteMany({ where: { quoteId: existing.id } });
         await tx.quote.update({ where: { id: existing.id }, data: { ...data, lines: { create: lines } } });

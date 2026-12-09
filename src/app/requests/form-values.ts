@@ -7,7 +7,8 @@ import { dateInputValue } from "./format";
  * a "use client" file, so the new-request page builds its defaults from here.
  */
 
-export type FormItem = { description: string; brand: string; partNumber: string; quantity: string; conditions: Condition[] };
+/** productId: the listing a line asks about (product page, cart); kept through edits. */
+export type FormItem = { description: string; brand: string; partNumber: string; quantity: string; conditions: Condition[]; productId?: string | null };
 
 export type RequestFormValues = {
   title: string;
