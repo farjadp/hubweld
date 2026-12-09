@@ -7,7 +7,7 @@ import { getOrCreateCart, cartTotals } from "@/lib/cart";
 import { sendOrderReceivedToBuyer, sendOrderAlertToOps, sendOrderAlertToSupplier } from "@/lib/order-emails";
 import { takeStock, StockError } from "@/lib/orders";
 import { createPayouts } from "@/lib/payouts";
-import { actingOrg, memberIdsWithScope, supplierOrgOf } from "@/lib/org";
+import { actingOrg, buyProblem, memberIdsWithScope, supplierOrgOf } from "@/lib/org";
 
 const schema = z.object({
   name: z.string().min(2),
@@ -30,6 +30,8 @@ export async function POST(req: Request) {
   const d = parsed.data;
 
   const buyerOrg = await actingOrg(me);
+  const denied = me.role === "ADMIN" ? null : buyProblem(buyerOrg);
+  if (denied) return denied;
   const cart = await getOrCreateCart(me.id);
   if (cart.items.length === 0) return NextResponse.json({ error: "Cart is empty" }, { status: 400 });
 

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/current-user";
-import { actingOrg, canSell } from "@/lib/org";
+import { actingOrg, buyerOrgIdFor, buyProblem, canSell, scopeMissing } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import { contains } from "@/lib/search";
 import { hiddenUserIds } from "@/lib/blocks";
@@ -35,9 +35,12 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "The Request Board is for suppliers. Your own requests are under ?mine=1." }, { status: 403 });
   }
 
+  const buyerOrgId = buyerOrgIdFor(org);
+  if (mine && !buyerOrgId) return scopeMissing("BUY");
+
   const hidden = mine ? [] : await hiddenUserIds(me.id);
   const where = mine
-    ? { buyerId: me.id }
+    ? { buyerOrgId: buyerOrgId! }
     : {
         status: "OPEN",
         closesAt: closingSoon ? { gt: now, lte: new Date(now.getTime() + 48 * 3_600_000) } : { gt: now },
@@ -89,6 +92,10 @@ export async function POST(req: Request) {
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   if (!canPostRequest(me.role)) return NextResponse.json({ error: "Welders cannot post part requests." }, { status: 403 });
 
+  const buyerOrg = await actingOrg(me);
+  const denied = buyProblem(buyerOrg);
+  if (denied) return denied;
+
   const parsed = requestInput.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.errors[0]?.message ?? "Invalid input" }, { status: 400 });
@@ -100,7 +107,6 @@ export async function POST(req: Request) {
   const limited = await consume(`request:${me.id}`, LIMITS.requestCreate);
   if (!limited.ok) return NextResponse.json({ error: tooManyMessage(limited.retryAfterSec) }, { status: 429 });
 
-  const buyerOrg = await actingOrg(me);
   const created = await prisma.request.create({
     data: {
       buyerId: me.id,

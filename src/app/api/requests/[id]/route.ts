@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/current-user";
-import { actingOrg, canSell } from "@/lib/org";
+import { actingOrg, buyerOrgIdFor } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import { isBlockedBetween } from "@/lib/blocks";
 import { notifyUsers } from "@/lib/push";
@@ -14,6 +14,7 @@ import {
   requestForViewer,
   requestInclude,
   requestInput,
+  viewerFor,
 } from "@/lib/requests";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +30,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
   const blocked = me.id !== r.buyerId && (await isBlockedBetween(me.id, r.buyerId));
   const counts = await completedOrderCounts(prisma, r.quotes.map((q) => q.supplierId));
   const org = await actingOrg(me);
-  const view = requestForViewer(r, { ...me, sellerOrgId: canSell(org) ? org.orgId : null }, { blocked, completedOrders: counts });
+  const view = requestForViewer(r, viewerFor(me, org), { blocked, completedOrders: counts });
   return view ? NextResponse.json(view) : NOT_FOUND();
 }
 
@@ -46,7 +47,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     where: { id: params.id },
     include: { _count: { select: { quotes: { where: { status: { not: "WITHDRAWN" } } } } } },
   });
-  if (!r || r.buyerId !== me.id) return NOT_FOUND();
+  if (!r || !r.buyerOrgId || r.buyerOrgId !== buyerOrgIdFor(await actingOrg(me))) return NOT_FOUND();
   const body = await req.json().catch(() => null);
 
   const ext = extendInput.safeParse(body);

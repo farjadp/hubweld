@@ -84,7 +84,7 @@ export async function ensurePersonalOrg(userId: string): Promise<string> {
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { name: true, role: true, supplierProfile: { select: { businessName: true, approved: true } } },
+    select: { name: true, role: true, createdAt: true, supplierProfile: { select: { businessName: true, approved: true } } },
   });
   if (!user) throw new Error(`ensurePersonalOrg: no user ${userId}`);
 
@@ -100,8 +100,8 @@ export async function ensurePersonalOrg(userId: string): Promise<string> {
           personalUserId: userId,
           isSupplier,
           supplierApprovedAt: user.supplierProfile?.approved ? now : null,
-          // Grandfathered: buying needs approval only from phase 2 (spec §4).
-          buyerApprovedAt: now,
+          // Accounts older than BUYER_APPROVAL_SINCE are grandfathered (spec §4).
+          buyerApprovedAt: buyerApprovalRequired(user.createdAt) ? null : now,
           salesContactUserId: isSupplier ? userId : null,
           memberships: { create: { userId, role: "OWNER", scopes: SCOPES.join(",") } },
         },
@@ -211,6 +211,57 @@ function findMembership(userId: string, organizationId: string) {
     where: { organizationId_userId: { organizationId, userId } },
     include: { organization: true },
   });
+}
+
+/**
+ * When buyer approval starts (spec §4, decided 2026-12-08). Organizations of
+ * users created before this date are grandfathered. Unset means approval is
+ * not enforced yet, so deploying the code alone locks nobody out.
+ */
+export function buyerApprovalSince(): Date | null {
+  const raw = process.env.BUYER_APPROVAL_SINCE?.trim();
+  if (!raw) return null;
+  const d = new Date(raw);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+export function buyerApprovalRequired(userCreatedAt: Date): boolean {
+  const since = buyerApprovalSince();
+  return !!since && userCreatedAt >= since;
+}
+
+/**
+ * May the acting organization buy (check out, publish or award a request)?
+ * It needs BUY and, for organizations that applied after approval began, an
+ * approval. Returns the error response to send, or null.
+ */
+export function buyProblem(org: ActingOrg): NextResponse | null {
+  if (!hasScope(org, "BUY")) return scopeMissing("BUY");
+  if (!org.buyerApproved) return NextResponse.json({ error: AWAITING_BUYER_APPROVAL }, { status: 403 });
+  return null;
+}
+
+export const AWAITING_BUYER_APPROVAL =
+  "Your company is awaiting approval to buy on HubWeld. We review new companies within one business day.";
+
+export const AWAITING_SELLER_APPROVAL =
+  "Your company is awaiting approval to sell. Your products are saved as drafts and can be published once HubWeld has verified the company.";
+
+/** The organization whose purchases the user may see, or null without BUY. */
+export function buyerOrgIdFor(org: ActingOrg): string | null {
+  return hasScope(org, "BUY") ? org.orgId : null;
+}
+
+/** Does the user, acting for its current organization with BUY, own this purchase? */
+export async function buysFor(me: Pick<CurrentUser, "id">, buyerOrgId: string | null | undefined): Promise<boolean> {
+  if (!buyerOrgId) return false;
+  return buyerOrgIdFor(await actingOrg(me)) === buyerOrgId;
+}
+
+/** Members to tell about a buyer-side event: the actor and every member with BUY. */
+export async function buyerRecipients(buyerOrgId: string | null, actorId: string): Promise<string[]> {
+  if (!buyerOrgId) return [actorId];
+  return [...new Set([actorId, ...(await memberIdsWithScope(buyerOrgId, "BUY"))])];
 }
 
 /**

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/current-user";
+import { buysFor } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import { syncPayouts } from "@/lib/payouts";
 
@@ -18,9 +19,8 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
     where: { id: params.id },
     include: { items: { select: { status: true } } },
   });
-  if (!order) return NextResponse.json({ error: "Order not found" }, { status: 404 });
-  if (order.buyerId !== me.id && me.role !== "ADMIN") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!order || (!(await buysFor(me, order.buyerOrgId)) && me.role !== "ADMIN")) {
+    return NextResponse.json({ error: "Order not found" }, { status: 404 });
   }
   if (order.status === "COMPLETED") {
     return NextResponse.json({ error: "This order is already complete" }, { status: 400 });

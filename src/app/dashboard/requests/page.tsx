@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { actingOrg, canSell } from "@/lib/org";
+import { actingOrg, buyerOrgIdFor, canSell } from "@/lib/org";
 import { formatCents } from "@/lib/money";
 import { canPostRequest, effectiveStatus } from "@/lib/requests";
 import { closesIn, QUOTE_STATUS_LABEL, STATUS_LABEL, STATUS_STYLE } from "@/app/requests/format";
@@ -18,14 +18,17 @@ export default async function MyRequestsPage() {
   const now = new Date();
   const org = await actingOrg(me);
   const seller = canSell(org);
+  const buyerOrgId = buyerOrgIdFor(org);
 
   const [requests, quotes] = await Promise.all([
-    prisma.request.findMany({
-      where: { buyerId: me.id },
-      orderBy: { createdAt: "desc" },
-      take: 100,
-      include: { _count: { select: { items: true, quotes: { where: { status: { not: "WITHDRAWN" } } } } } },
-    }),
+    buyerOrgId
+      ? prisma.request.findMany({
+          where: { buyerOrgId },
+          orderBy: { createdAt: "desc" },
+          take: 100,
+          include: { _count: { select: { items: true, quotes: { where: { status: { not: "WITHDRAWN" } } } } } },
+        })
+      : Promise.resolve([]),
     seller
       ? prisma.quote.findMany({
           where: { supplierOrgId: org.orgId },
@@ -42,7 +45,7 @@ export default async function MyRequestsPage() {
         <h1 className="text-3xl font-black tracking-tight">Requests &amp; quotes</h1>
         <div className="flex gap-2">
           {seller && <Link href="/requests" className="btn-secondary text-sm">Open requests</Link>}
-          {canPostRequest(me.role) && <Link href="/requests/new" className="btn-primary text-sm">Post a request</Link>}
+          {canPostRequest(me.role) && buyerOrgId && <Link href="/requests/new" className="btn-primary text-sm">Post a request</Link>}
         </div>
       </div>
 

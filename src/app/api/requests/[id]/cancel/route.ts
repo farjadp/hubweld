@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/current-user";
+import { actingOrg, buyerOrgIdFor } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import { notifyUsers } from "@/lib/push";
 import { cancelRequest, effectiveStatus } from "@/lib/requests";
@@ -10,8 +11,9 @@ export const dynamic = "force-dynamic";
 export async function POST(_req: Request, { params }: { params: { id: string } }) {
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
-  const r = await prisma.request.findUnique({ where: { id: params.id }, select: { id: true, buyerId: true, title: true, status: true, closesAt: true } });
-  if (!r || (r.buyerId !== me.id && me.role !== "ADMIN")) return NextResponse.json({ error: "Request not found" }, { status: 404 });
+  const r = await prisma.request.findUnique({ where: { id: params.id }, select: { id: true, buyerOrgId: true, title: true, status: true, closesAt: true } });
+  const mine = !!r && !!r.buyerOrgId && r.buyerOrgId === buyerOrgIdFor(await actingOrg(me));
+  if (!r || (!mine && me.role !== "ADMIN")) return NextResponse.json({ error: "Request not found" }, { status: 404 });
 
   const status = effectiveStatus(r);
   if (status === "AWARDED") return NextResponse.json({ error: "This request was awarded. Cancel the order instead." }, { status: 400 });

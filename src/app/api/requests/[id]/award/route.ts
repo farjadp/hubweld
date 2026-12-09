@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/current-user";
-import { memberIdsWithScope } from "@/lib/org";
+import { actingOrg, buyerOrgIdFor, buyProblem, memberIdsWithScope } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import { notifyUsers } from "@/lib/push";
 import { orderReference } from "@/lib/api-dto";
@@ -21,9 +21,14 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   const parsed = awardInput.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.errors[0]?.message ?? "Enter the delivery details" }, { status: 400 });
 
+  const org = await actingOrg(me);
+  const denied = me.role === "ADMIN" ? null : buyProblem(org);
+  if (denied) return denied;
+  const actor = { id: me.id, role: me.role, buyerOrgId: buyerOrgIdFor(org) };
+
   let result;
   try {
-    result = await prisma.$transaction((tx) => awardQuote(tx, { requestId: params.id, actor: me, input: parsed.data }));
+    result = await prisma.$transaction((tx) => awardQuote(tx, { requestId: params.id, actor, input: parsed.data }));
   } catch (e) {
     if (e instanceof RequestError) return NextResponse.json({ error: e.message }, { status: e.status });
     if (e instanceof StockError) {

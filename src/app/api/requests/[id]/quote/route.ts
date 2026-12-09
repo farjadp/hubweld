@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/current-user";
 import { Prisma } from "@prisma/client";
-import { actingOrg, sellProblem } from "@/lib/org";
+import { actingOrg, sellProblem, buyerRecipients } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import { isBlockedBetween } from "@/lib/blocks";
 import { notifyUsers } from "@/lib/push";
@@ -98,7 +98,7 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
   }
   if (!result) return NextResponse.json({ error: "Request is closed" }, { status: 400 });
 
-  notifyUsers(r.buyerId, {
+  notifyUsers(await buyerRecipients(r.buyerOrgId, r.buyerId), {
     title: result.revised ? `Quote revised: ${r.title}` : `New quote: ${r.title}`,
     body: `${formatCents(subtotalCents + q.shippingCents)} incl. freight · ${q.leadTimeDays} day lead time`,
     data: { type: "request", requestId: r.id },

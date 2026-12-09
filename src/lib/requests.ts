@@ -84,8 +84,23 @@ export function canEdit(r: { status: string; closesAt: Date }, quoteCount: numbe
  * Who is looking. `sellerOrgId` is the acting organization when it may sell
  * (a supplier organization and a member with SELL), else null: quotes belong
  * to the organization, so every seller on the team sees and revises the same one.
+ * `buyerOrgId` is the acting organization when the member holds BUY: requests
+ * belong to the buying organization, so its buyers share them.
  */
-export type Viewer = { id: string; role: string; sellerOrgId: string | null } | null;
+export type Viewer = { id: string; role: string; sellerOrgId: string | null; buyerOrgId: string | null } | null;
+
+/** The viewer for a signed-in user acting for an organization. */
+export function viewerFor(
+  me: { id: string; role: string },
+  org: { orgId: string; isSupplier: boolean; scopes: Set<string> }
+): NonNullable<Viewer> {
+  return {
+    id: me.id,
+    role: me.role,
+    sellerOrgId: org.isSupplier && org.scopes.has("SELL") ? org.orgId : null,
+    buyerOrgId: org.scopes.has("BUY") ? org.orgId : null,
+  };
+}
 
 export function canPostRequest(role: string): boolean {
   return role === "CUSTOMER" || role === "SUPPLIER" || role === "ADMIN";
@@ -241,12 +256,13 @@ export type AwardResult = {
  */
 export async function awardQuote(
   tx: Tx,
-  args: { requestId: string; actor: { id: string; role: string }; input: AwardInput; now?: Date }
+  args: { requestId: string; actor: { id: string; role: string; buyerOrgId: string | null }; input: AwardInput; now?: Date }
 ): Promise<AwardResult> {
   const now = args.now ?? new Date();
   const { input } = args;
   const request = await tx.request.findUnique({ where: { id: args.requestId }, select: { id: true, buyerId: true, buyerOrgId: true, title: true, status: true, closesAt: true } });
-  if (!request || (request.buyerId !== args.actor.id && args.actor.role !== "ADMIN")) throw new RequestError(404, "Request not found");
+  const owns = !!args.actor.buyerOrgId && request?.buyerOrgId === args.actor.buyerOrgId;
+  if (!request || (!owns && args.actor.role !== "ADMIN")) throw new RequestError(404, "Request not found");
   if (!canAward(request, now)) throw new RequestError(409, "This request can no longer be awarded.");
 
   const { count } = await tx.request.updateMany({
@@ -424,7 +440,7 @@ export function requestForViewer(
   if (!viewer) return null;
   const now = opts.now ?? new Date();
   const status = effectiveStatus(r, now);
-  const isBuyer = viewer.id === r.buyerId;
+  const isBuyer = !!viewer.buyerOrgId && r.buyerOrgId === viewer.buyerOrgId;
   const isAdmin = viewer.role === "ADMIN";
   const mine = (q: { supplierOrgId: string | null }) => !!viewer.sellerOrgId && q.supplierOrgId === viewer.sellerOrgId;
   const myQuote = r.quotes.find(mine) ?? null;
