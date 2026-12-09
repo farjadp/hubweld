@@ -7,7 +7,7 @@ import { getOrCreateCart, cartTotals } from "@/lib/cart";
 import { sendOrderReceivedToBuyer, sendOrderAlertToOps, sendOrderAlertToSupplier } from "@/lib/order-emails";
 import { takeStock, StockError } from "@/lib/orders";
 import { createPayouts } from "@/lib/payouts";
-import { actingOrg, buyProblem, memberIdsWithScope, supplierOrgOf } from "@/lib/org";
+import { actingOrg, buyProblem, memberIdsWithScope } from "@/lib/org";
 
 const schema = z.object({
   name: z.string().min(2),
@@ -38,7 +38,7 @@ export async function POST(req: Request) {
   // Validate stock and snapshot prices
   const items = await Promise.all(
     cart.items.map(async (i) => ({
-      productId: i.productId, supplierId: i.product.supplierId, supplierOrgId: await supplierOrgOf(i.product),
+      productId: i.productId, supplierId: i.product.supplierId, supplierOrgId: i.product.organizationId,
       name: i.product.name, priceCents: i.product.priceCents, quantity: i.quantity, stock: i.product.stock,
     }))
   );

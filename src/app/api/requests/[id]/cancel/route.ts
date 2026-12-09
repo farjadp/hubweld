@@ -12,7 +12,7 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   const r = await prisma.request.findUnique({ where: { id: params.id }, select: { id: true, buyerOrgId: true, title: true, status: true, closesAt: true } });
-  const mine = !!r && !!r.buyerOrgId && r.buyerOrgId === buyerOrgIdFor(await actingOrg(me));
+  const mine = !!r && r.buyerOrgId === buyerOrgIdFor(await actingOrg(me));
   if (!r || (!mine && me.role !== "ADMIN")) return NextResponse.json({ error: "Request not found" }, { status: 404 });
 
   const status = effectiveStatus(r);

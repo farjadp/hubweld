@@ -47,7 +47,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     where: { id: params.id },
     include: { _count: { select: { quotes: { where: { status: { not: "WITHDRAWN" } } } } } },
   });
-  if (!r || !r.buyerOrgId || r.buyerOrgId !== buyerOrgIdFor(await actingOrg(me))) return NOT_FOUND();
+  if (!r || r.buyerOrgId !== buyerOrgIdFor(await actingOrg(me))) return NOT_FOUND();
   const body = await req.json().catch(() => null);
 
   const ext = extendInput.safeParse(body);

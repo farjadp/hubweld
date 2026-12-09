@@ -146,10 +146,8 @@ export async function DELETE(req: Request) {
       where: { userId: me.id },
       data: { businessName: "Deleted supplier", description: "", website: "", logoUrl: "", approved: false },
     }),
-    // Off the shelves, but kept so past order lines still point somewhere.
-    // Products belong to the organization now: a member leaving a company does
-    // not take the company's catalogue down (closeOrganizationsOf, below).
-    prisma.product.updateMany({ where: { supplierId: me.id, organizationId: null }, data: { status: "ARCHIVED", featured: false } }),
+    // Products belong to organizations: closeOrganizationsOf (below) archives
+    // those of organizations left with nobody, and a company keeps its own.
     // Nobody is left to award open jobs or to do the work for pending bids.
     // Bids first: the filter relies on the jobs still being OPEN.
     prisma.bid.updateMany({ where: { status: "PENDING", job: { customerId: me.id, status: "OPEN" } }, data: { status: "REJECTED" } }),

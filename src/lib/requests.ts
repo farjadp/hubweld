@@ -240,7 +240,7 @@ export class RequestError extends Error {
 export type AwardResult = {
   orderId: string;
   supplierId: string;
-  supplierOrgId: string | null;
+  supplierOrgId: string;
   losers: string[];
   title: string;
 };
@@ -323,7 +323,7 @@ export async function awardQuote(
 
   // A line quoted from the supplier's catalogue takes real stock, guarded.
   await takeStock(tx, quote.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, name: lineName(l) })));
-  await createPayouts(tx, order.id, { [quote.supplierId]: freight });
+  await createPayouts(tx, order.id, { [quote.supplierOrgId]: freight });
 
   await tx.quote.update({ where: { id: quote.id }, data: { status: "ACCEPTED" } });
   const losers = await tx.quote.findMany({
@@ -442,7 +442,7 @@ export function requestForViewer(
   const status = effectiveStatus(r, now);
   const isBuyer = !!viewer.buyerOrgId && r.buyerOrgId === viewer.buyerOrgId;
   const isAdmin = viewer.role === "ADMIN";
-  const mine = (q: { supplierOrgId: string | null }) => !!viewer.sellerOrgId && q.supplierOrgId === viewer.sellerOrgId;
+  const mine = (q: { supplierOrgId: string }) => !!viewer.sellerOrgId && q.supplierOrgId === viewer.sellerOrgId;
   const myQuote = r.quotes.find(mine) ?? null;
   const isSupplier = !!viewer.sellerOrgId && !isBuyer;
 

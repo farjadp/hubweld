@@ -73,7 +73,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     sendOrderAlertToSupplier(payload, { email: supplier.email, name: supplierName, items: payload.items }),
   ]);
 
-  const winners = result.supplierOrgId ? await memberIdsWithScope(result.supplierOrgId, "SELL") : [];
+  const winners = await memberIdsWithScope(result.supplierOrgId, "SELL");
   notifyUsers([result.supplierId, ...winners], {
     title: "Your quote won",
     body: `${result.title} · order ${payload.reference}`,
