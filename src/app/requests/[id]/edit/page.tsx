@@ -4,7 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { buysFor } from "@/lib/org";
-import { canEdit, type Condition } from "@/lib/requests";
+import { canEdit, type Condition, MAX_BOM_REQUEST_ITEMS, MAX_ITEMS } from "@/lib/requests";
 import RequestForm from "../../RequestForm";
 import type { RequestFormValues } from "../../form-values";
 import { dateInputValue } from "../../format";
@@ -56,7 +56,7 @@ export default async function EditRequestPage({ params }: { params: { id: string
     <div className="mx-auto max-w-3xl py-8">
       <Link href={`/requests/${r.id}`} className="text-sm text-slate-500 hover:text-slate-900">← Back to the request</Link>
       <h1 className="mb-6 mt-2 text-3xl font-black tracking-tight">Edit request</h1>
-      <RequestForm initial={initial} requestId={r.id} />
+      <RequestForm initial={initial} requestId={r.id} maxItems={r.origin === "BOM" ? MAX_BOM_REQUEST_ITEMS : MAX_ITEMS} />
     </div>
   );
 }

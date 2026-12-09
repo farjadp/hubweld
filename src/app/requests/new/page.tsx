@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -36,8 +37,11 @@ export default async function NewRequestPage() {
   return (
     <div className="mx-auto max-w-3xl py-8">
       <h1 className="text-3xl font-black tracking-tight">Post a part request</h1>
-      <p className="mb-6 mt-2 text-slate-600">
+      <p className="mb-2 mt-2 text-slate-600">
         Verified suppliers send you priced quotes. You compare them side by side and accept one; nothing is charged until then.
+      </p>
+      <p className="mb-6 text-sm text-slate-600">
+        Have a parts list? <Link href="/requests/new/bom" className="font-semibold text-brand hover:underline">Paste or upload a BOM</Link> to see what&rsquo;s in stock first.
       </p>
       <RequestForm initial={blankRequest({ shipCity: last?.shipCity ?? user?.city ?? "", shipRegion: last?.shipRegion ?? "" })} />
     </div>

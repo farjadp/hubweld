@@ -9,7 +9,7 @@ import { emptyItem, type FormItem as Item, type RequestFormValues } from "./form
 export type { RequestFormValues } from "./form-values";
 
 /** Post or edit a request. Closing is at 5 pm on the chosen day, the buyer's local time. */
-export default function RequestForm({ initial, requestId }: { initial: RequestFormValues; requestId?: string }) {
+export default function RequestForm({ initial, requestId, maxItems = MAX_ITEMS }: { initial: RequestFormValues; requestId?: string; maxItems?: number }) {
   const router = useRouter();
   const [v, setV] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -102,7 +102,7 @@ export default function RequestForm({ initial, requestId }: { initial: RequestFo
       <section className="card space-y-4">
         <div className="flex items-baseline justify-between">
           <h2 className="font-bold text-slate-900">Items</h2>
-          <span className="text-xs text-slate-500">{v.items.length} of {MAX_ITEMS}</span>
+          <span className="text-xs text-slate-500">{v.items.length} of {maxItems}</span>
         </div>
         {v.items.map((it, i) => (
           <fieldset key={i} className="rounded-sm border border-slate-200 p-4">
@@ -140,7 +140,7 @@ export default function RequestForm({ initial, requestId }: { initial: RequestFo
             </div>
           </fieldset>
         ))}
-        {v.items.length < MAX_ITEMS && (
+        {v.items.length < maxItems && (
           <button type="button" onClick={() => set("items", [...v.items, emptyItem()])} className="btn-secondary text-sm">
             <Plus size={16} /> Add item
           </button>

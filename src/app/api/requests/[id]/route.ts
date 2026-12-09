@@ -16,6 +16,7 @@ import {
   requestForViewer,
   requestInclude,
   requestInput,
+  bomRequestEditInput,
   viewerFor,
 } from "@/lib/requests";
 
@@ -76,7 +77,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       { status: 409 }
     );
   }
-  const parsed = requestInput.safeParse(body);
+  const parsed = (r.origin === "BOM" ? bomRequestEditInput : requestInput).safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.errors[0]?.message ?? "Invalid input" }, { status: 400 });
   const d = parsed.data;
   const problem = closingTimeProblem(d.closesAt);

@@ -259,7 +259,8 @@ export const quoteInput = z.object({
   validUntil: z.coerce.date(),
   note: z.string().trim().max(2000).default(""),
   // Total is never accepted from the client; any field named so is ignored.
-  lines: z.array(quoteLineInput).min(1, "Price at least one item").max(MAX_ITEMS),
+  // Up to the largest request (a BOM may carry 200 lines); quoteProblem checks each line belongs.
+  lines: z.array(quoteLineInput).min(1, "Price at least one item").max(200),
 });
 export type QuoteInput = z.infer<typeof quoteInput>;
 
@@ -666,3 +667,42 @@ export async function completedOrderCounts(tx: Tx, supplierIds: string[]): Promi
   for (const r of rows) out[r.supplierId] = (out[r.supplierId] ?? 0) + 1;
   return out;
 }
+
+// ─── BOM submit (sourcing-v2 §4) ────────────────────────────────────────
+
+export const bomSubmitInput = z.object({
+  lines: z
+    .array(
+      z.object({
+        partNumber: z.string().trim().max(120).default(""),
+        quantity: z.number().int().min(1).max(1_000_000),
+        brand: z.string().trim().max(120).default(""),
+        description: z.string().trim().max(300).default(""),
+        action: z.enum(["BUY", "ASK_MATCHED", "ASK_ALL", "SKIP"]),
+        /** For BUY: the matched listing to add to the cart. */
+        productId: z.string().min(1).nullable().optional(),
+      })
+    )
+    .min(1)
+    .max(200),
+  title: z.string().trim().min(4, "Give the request a title").max(160).default("Parts list"),
+  description: z.string().trim().max(5000).default(""),
+  shipCity: z.string().trim().max(120).default(""),
+  shipRegion: z.string().trim().max(60).default(""),
+  shipCountry: z.string().trim().min(2).max(60).default("CA"),
+  neededBy: z.coerce.date().nullable().optional(),
+  closesAt: z.coerce.date().optional(),
+  conditions: conditionsCsv.default(["NEW"]),
+  acceptSubstitute: z.boolean().default(true),
+  /** For lines asked of matched suppliers: when everyone else may quote too. */
+  openToAll: z.enum(["NOW", "24H", "NEVER"]).default("24H"),
+});
+export type BomSubmitInput = z.infer<typeof bomSubmitInput>;
+
+/** BOM-created requests may carry up to this many lines (v1 forms: MAX_ITEMS). */
+export const MAX_BOM_REQUEST_ITEMS = 200;
+
+/** Editing a BOM request keeps its larger line limit. */
+export const bomRequestEditInput = requestInput.extend({
+  items: z.array(itemInput).min(1, "Add at least one item").max(MAX_BOM_REQUEST_ITEMS),
+});
