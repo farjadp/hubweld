@@ -168,6 +168,13 @@ Notifications: an event that today goes to "the supplier" (`notifyUsers()` in `s
 3. **Code switch:** routes move to `org.ts`. Writes set both the actor column and the owner column.
 4. **Migration B:** make the owner columns `NOT NULL`, swap the unique constraints in §3, and add the indexes.
 5. Converting a PERSONAL organization to COMPANY is just renaming it and inviting people. No data moves.
+6. **Supplier becomes an organization property** (decided 2026-12-08). After phase 2, "is this a supplier?" is answered only by `Organization.isSupplier` and `supplierApprovedAt`, never by `User.role`.
+   - `User.role` keeps only `WELDER` and `ADMIN` as meaningful values. `CUSTOMER` and `SUPPLIER` stop being read by any route.
+   - Migration C, after phase 2, rewrites `CUSTOMER` and `SUPPLIER` to a neutral `MEMBER`.
+   - Every check of `role === "SUPPLIER"` moves to `requireScope(me, "SELL")`. There is a grep gate in CI: no `"SUPPLIER"` role literal outside the migration.
+   - `SupplierProfile` folds into `Organization` (business name, description, website, logo) and is dropped in migration C.
+   - Sign-up stops asking "customer or supplier?" and asks "what does your company want to do: buy, sell, or both?", which is the approval application from §4. Welder sign-up is unchanged.
+   - Mobile: `api-types.ts` replaces `role: "SUPPLIER"` checks with `org.canSell`. The app ships the new check before migration C runs. Until then both are sent.
 
 Rollback: until migration B, the old code still works, because the actor columns were never touched.
 
@@ -190,5 +197,5 @@ Rollback: until migration B, the old code still works, because the actor columns
 
 ## 10. Open questions for Farjad
 
-1. Do we keep the role names CUSTOMER and SUPPLIER on `User`, or does "supplier" become purely an organization property (`isSupplier`)? Recommendation: organization property; keep `User.role` for WELDER and ADMIN only, after phase 2.
+1. ~~Supplier as a user role or an organization property?~~ Decided 2026-12-08: organization property (§7 step 6). `User.role` keeps WELDER and ADMIN only.
 2. ~~Approval to buy?~~ Decided 2026-12-08: both buying and selling need approval (§4). Existing accounts are grandfathered.
