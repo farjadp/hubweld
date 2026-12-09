@@ -2,6 +2,55 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.0] - 2026-12-08
+
+### Security
+- **Dependencies**: `npm audit --omit=dev` goes from 43 advisories on v0.1
+  (2 critical, 39 high, 2 moderate) to 0. `next` 14.2.35 → 15.5.29 (no patched
+  14.x exists for the image-optimizer RCE and server-action DoS), `next-auth`
+  4.24.15, `zod` 4, `sanitize-html` 2.18.2 (XSS bypasses in the library that
+  guards blog HTML), `@tiptap/*` 3.35.2, `postcss` forced to 8.5.34 via
+  `overrides`.
+- **Sign-in**: web and mobile share one credential check
+  (`src/lib/credentials.ts`) on v0.2.0's DB-backed limiter. New
+  `LIMITS.loginIp` (30 attempts per IP per 15 min) alongside the existing
+  per-email limit. Unknown emails pay a dummy bcrypt compare, so response time
+  no longer reveals whether an account exists. The web sign-in page now shows
+  the "Too many attempts" message.
+- **Registration**: admins creating users from `/admin` are exempt from the
+  per-IP limit; bad JSON returns 400; emails are stored lowercased and
+  duplicates are checked case-insensitively.
+- **Passwords**: minimum 10 characters (max 128) on register, admin user
+  creation and password change.
+- **Cron endpoint**: the secret is accepted **only** as
+  `Authorization: Bearer $CRON_SECRET`. The legacy `?secret=` query form (and
+  the unused `x-cron-secret` header) was **removed** and now returns 401.
+  Constant-time compare; 500 if `CRON_SECRET` is unset; generic error body.
+- **HTTP headers** on every route: CSP, `X-Frame-Options: DENY`,
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`,
+  and HSTS in production.
+
+### Changed
+- Next 15 migration, including the v0.2.0 Request Board and payout code:
+  `params`, `searchParams`, `cookies()` and `headers()` are awaited; zod 4 API
+  (`.issues`, `error`, `.prefault()` for the Request Board conditions default).
+- Typed NextAuth session (`src/types/next-auth.d.ts`, `src/types/role.ts`,
+  includes `SUPPLIER`); all `session.user as any` casts removed.
+- Mobile app: client-side password checks match the new 10-character minimum.
+  Store builds already shipped check for 8, so an 8–9 character password
+  reaches the server and gets a readable 400.
+
+### Tests
+- `tests/auth-limits.test.ts`: per-email and per-IP sign-in limits, one answer
+  for unknown/wrong/banned, password minimum, lowercased email.
+
+### Docs
+- `docs/security/review-2026-12.md`: findings, fixes, what is left, owner
+  actions.
+- `memory.md`: cron auth, schema overview and directory structure brought in
+  line with the code.
+- Repo `CLAUDE.md`: agent roles, work rules and merge policy.
+
 ## [0.2.0] - 2026-12-08
 
 ### Added
