@@ -21,7 +21,7 @@ function LoginInner() {
     setLoading(true); setErr(null);
     const res = await signIn("credentials", { email, password, redirect: false });
     setLoading(false);
-    if (res?.error) setErr("Invalid email or password");
+    if (res?.error) setErr(res.error.startsWith("Too many") ? res.error : "Invalid email or password");
     else router.push(params.get("callbackUrl") || "/dashboard");
   }
 
