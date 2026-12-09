@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { PASSWORD_MAX, PASSWORD_MIN } from "@/lib/password-policy";
 import bcrypt from "bcryptjs";
 import { randomBytes } from "crypto";
 import { getCurrentUser } from "@/lib/current-user";
@@ -24,7 +25,7 @@ const schema = z
     description: z.string().max(2000).optional(),
     website: z.string().max(300).optional(),
     currentPassword: z.string().optional(),
-    newPassword: z.string().min(8, "New password must be at least 8 characters").optional(),
+    newPassword: z.string().min(PASSWORD_MIN, `New password must be at least ${PASSWORD_MIN} characters`).max(PASSWORD_MAX).optional(),
   })
   .refine((d) => !d.newPassword || !!d.currentPassword, {
     message: "Enter your current password to set a new one",
