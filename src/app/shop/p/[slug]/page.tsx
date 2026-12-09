@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { conditionLabel, leadTimeLabel } from "@/lib/parts";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { formatCents } from "@/lib/money";
@@ -31,6 +32,16 @@ export default async function ProductPage({ params }: { params: { slug: string }
     take: 4,
   });
 
+  const specs: Array<[string, React.ReactNode]> = [];
+  if (p.partNumber) specs.push(["Manufacturer part no.", <span key="pn" className="font-mono">{p.partNumber}</span>]);
+  if (p.altPartNumbers) specs.push(["Also listed as", <span key="alt" className="font-mono">{p.altPartNumbers}</span>]);
+  specs.push(["Condition", conditionLabel(p.condition)]);
+  if (p.warrantyMonths > 0) specs.push(["Warranty", `${p.warrantyMonths} months`]);
+  if (p.weightGrams) specs.push(["Weight", p.weightGrams >= 1000 ? `${(p.weightGrams / 1000).toLocaleString("en-CA")} kg` : `${p.weightGrams} g`]);
+  if (p.countryOfOrigin) specs.push(["Country of origin", p.countryOfOrigin]);
+  if (p.gtin) specs.push(["GTIN", <span key="gtin" className="font-mono">{p.gtin}</span>]);
+  if (p.datasheetUrl) specs.push(["Datasheet", <a key="ds" href={p.datasheetUrl} target="_blank" rel="noopener noreferrer nofollow" className="text-brand hover:underline">Open datasheet</a>]);
+
   const productLd = {
     "@context": "https://schema.org/",
     "@type": "Product",
@@ -38,6 +49,9 @@ export default async function ProductPage({ params }: { params: { slug: string }
     image: p.imageUrl ? [p.imageUrl] : [],
     description: p.description,
     sku: p.sku,
+    ...(p.partNumber ? { mpn: p.partNumber } : {}),
+    ...(p.gtin ? { gtin: p.gtin } : {}),
+    itemCondition: p.condition === "NEW" ? "https://schema.org/NewCondition" : p.condition === "REFURBISHED" ? "https://schema.org/RefurbishedCondition" : p.condition.startsWith("NEW") ? "https://schema.org/NewCondition" : "https://schema.org/UsedCondition",
     brand: { "@type": "Brand", name: p.brand },
     offers: {
       "@type": "Offer",
@@ -64,14 +78,23 @@ export default async function ProductPage({ params }: { params: { slug: string }
         <div>
           <div className="text-sm uppercase tracking-wide text-slate-500">{p.brand}</div>
           <h1 className="mt-1 text-3xl font-black tracking-tight">{p.name}</h1>
-          <div className="mt-2 text-sm text-slate-600">SKU: {p.sku}</div>
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
+            {p.partNumber && <span>Part no. <span className="font-mono font-semibold text-slate-900">{p.partNumber}</span></span>}
+            {p.sku && <span>SKU <span className="font-mono">{p.sku}</span></span>}
+            {p.condition !== "NEW" && <span className="badge bg-amber-100 text-amber-800">{conditionLabel(p.condition)}</span>}
+          </div>
           <div className="mt-6 text-4xl font-black text-slate-900">{formatCents(p.priceCents, currency)}</div>
           {currency !== BASE_CURRENCY && (
             <div className="mt-1.5 font-mono text-[11px] uppercase tracking-wider text-slate-500">
               Indicative — charged as {formatCents(p.priceCents)} {BASE_CURRENCY}
             </div>
           )}
-          <div className="mt-1 text-sm text-slate-600">{p.stock > 0 ? `${p.stock} in stock — ships from ${p.supplier.city ?? "supplier"}` : "Backorder available"}</div>
+          <div className="mt-1 text-sm text-slate-600">
+            {p.stock > 0
+              ? `${p.stock} in stock · ${leadTimeLabel(p.leadTimeDays)}${p.supplier.city ? ` from ${p.supplier.city}` : ""}`
+              : "Backorder available"}
+            {p.warrantyMonths > 0 && <> · {p.warrantyMonths}-month warranty</>}
+          </div>
 
           <div className="mt-6">
             <AddToCartButton productId={p.id} maxStock={p.stock} />
@@ -90,6 +113,19 @@ export default async function ProductPage({ params }: { params: { slug: string }
         <div>
           <h2 className="mb-2 font-bold">Description</h2>
           <p className="whitespace-pre-line text-slate-700">{p.description}</p>
+          {specs.length > 0 && (
+            <>
+              <h2 className="mb-2 mt-6 font-bold">Part details</h2>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-sm">
+                {specs.map(([k, v]) => (
+                  <div key={k} className="contents">
+                    <dt className="text-slate-500">{k}</dt>
+                    <dd className="text-slate-900">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          )}
         </div>
         <div className="card">
           <h3 className="mb-3 font-bold">B2B benefits</h3>

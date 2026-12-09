@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { CardPartLine, cardAvailability } from "@/components/PartMeta";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { formatCents } from "@/lib/money";
@@ -67,9 +68,10 @@ export default async function CategoryPage({ params, searchParams }: { params: {
                 <div className="flex flex-1 flex-col gap-1 p-4">
                   <div className="text-xs uppercase tracking-wide text-slate-500">{p.brand}</div>
                   <h3 className="line-clamp-2 font-bold leading-tight">{p.name}</h3>
+                  <CardPartLine p={p} />
                   <div className="mt-auto flex items-end justify-between pt-2">
                     <span className="text-lg font-black text-slate-900">{formatCents(p.priceCents, currency)}</span>
-                    <span className="text-xs text-slate-500">{p.stock > 0 ? "In stock" : "Backorder"}</span>
+                    <span className="text-xs text-slate-500">{cardAvailability(p)}</span>
                   </div>
                 </div>
               </Link>

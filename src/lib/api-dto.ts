@@ -49,6 +49,9 @@ export function toProductSummary(p: Product): ProductSummary {
     stock: p.stock,
     imageUrl: p.imageUrl,
     featured: p.featured,
+    partNumber: p.partNumber,
+    condition: p.condition as ProductSummary["condition"],
+    leadTimeDays: p.leadTimeDays,
   };
 }
 

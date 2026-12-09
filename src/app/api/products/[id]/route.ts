@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { toProductSummary } from "@/lib/api-dto";
 import { hiddenUserIds } from "@/lib/blocks";
 import type { ProductDetail } from "@/lib/api-types";
+import { partColumns, partInput, stripUndefined } from "@/lib/parts";
 
 const patchSchema = z.object({
   name: z.string().min(3).optional(),
@@ -20,7 +21,7 @@ const patchSchema = z.object({
   description: z.string().optional(),
   status: z.enum(["DRAFT", "ACTIVE", "ARCHIVED"]).optional(),
   featured: z.boolean().optional(),
-});
+}).merge(partInput.partial());
 
 /**
  * A product may be changed by members of its organization who hold SELL, and
@@ -68,6 +69,12 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     sku: p.sku,
     description: p.description,
     status: p.status as ProductDetail["status"],
+    altPartNumbers: p.altPartNumbers ? p.altPartNumbers.split("; ") : [],
+    warrantyMonths: p.warrantyMonths,
+    datasheetUrl: p.datasheetUrl,
+    gtin: p.gtin,
+    weightGrams: p.weightGrams,
+    countryOfOrigin: p.countryOfOrigin,
     category: { id: p.category.id, slug: p.category.slug, name: p.category.name },
     supplier: {
       id: p.supplierId,
@@ -88,7 +95,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   if ("response" in check && check.response) return check.response;
   if ("error" in check) return NextResponse.json({ error: check.error }, { status: check.status });
   const parsed = patchSchema.safeParse(await req.json());
-  if (!parsed.success) return NextResponse.json({ error: "Invalid input" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: "Invalid input", details: parsed.error.flatten() }, { status: 400 });
   // Publishing waits for approval; products already live stay live (grandfathered).
   if (parsed.data.status === "ACTIVE" && check.product.status !== "ACTIVE" && "org" in check && check.org && !check.org.supplierApproved) {
     return NextResponse.json({ error: AWAITING_SELLER_APPROVAL }, { status: 403 });
@@ -97,7 +104,9 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     const dup = await prisma.product.findUnique({ where: { slug: parsed.data.slug } });
     if (dup) return NextResponse.json({ error: "Slug already in use" }, { status: 409 });
   }
-  await prisma.product.update({ where: { id: params.id }, data: parsed.data });
+  const { partNumber, altPartNumbers, condition, leadTimeDays, warrantyMonths, datasheetUrl, gtin, weightGrams, countryOfOrigin, ...base } = parsed.data;
+  const parts = partColumns({ partNumber, altPartNumbers, condition, leadTimeDays, warrantyMonths, datasheetUrl, gtin, weightGrams, countryOfOrigin });
+  await prisma.product.update({ where: { id: params.id }, data: { ...base, ...stripUndefined(parts) } });
   return NextResponse.json({ ok: true });
 }
 

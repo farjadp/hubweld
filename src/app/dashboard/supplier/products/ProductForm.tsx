@@ -1,16 +1,21 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { CONDITIONS, CONDITION_LABELS } from "@/lib/parts";
 
 type Initial = {
   name: string; brand: string; sku: string; slug: string; categoryId: string;
   priceCents: number; stock: number; imageUrl: string; description: string;
   status: string; featured: boolean;
+  partNumber: string; altPartNumbers: string; condition: string; leadTimeDays: number;
+  warrantyMonths: number; datasheetUrl: string; gtin: string; weightGrams: number | null; countryOfOrigin: string;
 };
 const blank: Initial = {
   name: "", brand: "", sku: "", slug: "", categoryId: "",
   priceCents: 0, stock: 0, imageUrl: "", description: "",
   status: "ACTIVE", featured: false,
+  partNumber: "", altPartNumbers: "", condition: "NEW", leadTimeDays: 0,
+  warrantyMonths: 0, datasheetUrl: "", gtin: "", weightGrams: null, countryOfOrigin: "",
 };
 
 export default function ProductForm({
@@ -37,7 +42,13 @@ export default function ProductForm({
     const method = mode === "create" ? "POST" : "PATCH";
     const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     setLoading(false);
-    if (!res.ok) { const d = await res.json().catch(() => ({})); setErr(d.error || "Failed to save"); return; }
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      const fields = d.details?.fieldErrors as Record<string, string[]> | undefined;
+      const first = fields && Object.entries(fields).find(([, m]) => m?.length);
+      setErr(first ? `${first[0]}: ${first[1][0]}` : d.error || "Failed to save");
+      return;
+    }
     router.push("/dashboard/supplier/products");
     router.refresh();
   }
@@ -68,6 +79,44 @@ export default function ProductForm({
         </div>
         <div><label className="label">Price (CAD)</label><input className="input" required type="number" step="0.01" min="0" value={priceDollars} onChange={(e) => setPriceDollars(e.target.value)} /></div>
         <div><label className="label">Stock</label><input className="input" required type="number" min="0" value={form.stock} onChange={(e) => set("stock", Number(e.target.value) || 0)} /></div>
+      </div>
+
+      <fieldset className="grid gap-4 border-t border-slate-200 pt-4 md:grid-cols-2">
+        <legend className="mb-1 text-sm font-bold text-slate-900">Part details</legend>
+        <p className="text-xs text-slate-500 md:col-span-2">Buyers search by part number. Write it as the manufacturer prints it; &quot;4,075,177&quot;, &quot;4 075 177&quot; and &quot;4075177&quot; all find it.</p>
+        <div><label className="label">Manufacturer part number</label>
+          <input className="input" value={form.partNumber} maxLength={80} onChange={(e) => set("partNumber", e.target.value)} placeholder="e.g. 4,075,177" />
+        </div>
+        <div><label className="label">Condition</label>
+          <select className="input" value={form.condition} onChange={(e) => set("condition", e.target.value)}>
+            {CONDITIONS.map((c) => <option key={c} value={c}>{CONDITION_LABELS[c]}</option>)}
+          </select>
+        </div>
+        <div className="md:col-span-2"><label className="label">Alternative part numbers</label>
+          <input className="input" value={form.altPartNumbers} onChange={(e) => set("altPartNumbers", e.target.value)} placeholder="Separate with semicolons, e.g. 42,0001,1234; FR-4075177" />
+        </div>
+        <div><label className="label">Lead time (days)</label>
+          <input className="input" type="number" min="0" max="365" value={form.leadTimeDays} onChange={(e) => set("leadTimeDays", Number(e.target.value) || 0)} />
+          <p className="mt-1 text-xs text-slate-500">0 means it ships from stock.</p>
+        </div>
+        <div><label className="label">Warranty (months)</label>
+          <input className="input" type="number" min="0" max="120" value={form.warrantyMonths} onChange={(e) => set("warrantyMonths", Number(e.target.value) || 0)} />
+        </div>
+        <div><label className="label">GTIN / barcode</label>
+          <input className="input" inputMode="numeric" value={form.gtin} onChange={(e) => set("gtin", e.target.value.trim())} placeholder="8, 12, 13 or 14 digits" />
+        </div>
+        <div><label className="label">Weight (grams)</label>
+          <input className="input" type="number" min="1" value={form.weightGrams ?? ""} onChange={(e) => set("weightGrams", e.target.value ? Number(e.target.value) : null)} />
+        </div>
+        <div><label className="label">Country of origin</label>
+          <input className="input uppercase" maxLength={2} value={form.countryOfOrigin} onChange={(e) => set("countryOfOrigin", e.target.value.toUpperCase())} placeholder="e.g. AT" />
+        </div>
+        <div><label className="label">Datasheet link</label>
+          <input className="input" type="url" value={form.datasheetUrl} onChange={(e) => set("datasheetUrl", e.target.value.trim())} placeholder="https://..." />
+        </div>
+      </fieldset>
+
+      <div className="grid gap-4 md:grid-cols-2">
         <div className="md:col-span-2"><label className="label">Image URL</label><input className="input" value={form.imageUrl} onChange={(e) => set("imageUrl", e.target.value)} placeholder="https://..." /></div>
         <div className="md:col-span-2"><label className="label">Description</label>
           <textarea className="input min-h-32" value={form.description} onChange={(e) => set("description", e.target.value)} />

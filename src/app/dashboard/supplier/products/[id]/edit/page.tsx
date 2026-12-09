@@ -37,6 +37,9 @@ export default async function EditProductPage({ params }: { params: { id: string
           categoryId: product.categoryId, priceCents: product.priceCents, stock: product.stock,
           imageUrl: product.imageUrl, description: product.description, status: product.status,
           featured: product.featured,
+          partNumber: product.partNumber, altPartNumbers: product.altPartNumbers, condition: product.condition,
+          leadTimeDays: product.leadTimeDays, warrantyMonths: product.warrantyMonths, datasheetUrl: product.datasheetUrl,
+          gtin: product.gtin, weightGrams: product.weightGrams, countryOfOrigin: product.countryOfOrigin,
         }}
       />
     </div>

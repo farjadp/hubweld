@@ -42,7 +42,7 @@ export default async function SupplierProductsPage() {
               <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-slate-100">{p.imageUrl && <img loading="lazy" decoding="async" src={p.imageUrl} alt="" className="h-full w-full object-cover" />}</div>
               <div className="flex-1 min-w-0">
                 <Link href={`/shop/p/${p.slug}`} className="font-bold hover:text-brand line-clamp-1">{p.name}</Link>
-                <div className="text-xs text-slate-600">{p.category.name} · SKU {p.sku} · Stock {p.stock}</div>
+                <div className="text-xs text-slate-600">{p.category.name}{p.partNumber && <> · PN {p.partNumber}</>} · SKU {p.sku} · Stock {p.stock}</div>
               </div>
               <div className="text-right">
                 <div className="font-black">{formatCents(p.priceCents)}</div>
