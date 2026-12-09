@@ -222,6 +222,11 @@ function UserMenu({ name, role, onSignOut }: { name: string; role: string; onSig
             <Link href="/dashboard/requests" className="flex items-center gap-3 rounded-sm px-3 py-2.5 text-sm text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900">
               <FileText size={14} /> Requests &amp; quotes
             </Link>
+            {role !== "WELDER" && (
+              <Link href="/dashboard/team" className="flex items-center gap-3 rounded-sm px-3 py-2.5 text-sm text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900">
+                <Users size={14} /> Team
+              </Link>
+            )}
             <Link href="/dashboard/account" className="flex items-center gap-3 rounded-sm px-3 py-2.5 text-sm text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900">
               <Settings size={14} /> Account settings
             </Link>

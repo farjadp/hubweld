@@ -24,7 +24,9 @@ function RegisterInner() {
     const signInRes = await signIn("credentials", { email: form.email, password: form.password, redirect: false });
     setLoading(false);
     if (signInRes?.error) { setErr("Account created but sign-in failed. Please log in manually."); return; }
-    router.push("/dashboard");
+    // Only same-site paths, e.g. back to a team invitation.
+    const next = params.get("callbackUrl");
+    router.push(next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard");
   }
 
   function set<K extends keyof typeof form>(k: K, v: (typeof form)[K]) { setForm((f) => ({ ...f, [k]: v })); }
