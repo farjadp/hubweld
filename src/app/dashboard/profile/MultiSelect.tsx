@@ -37,7 +37,7 @@ export default function MultiSelect({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="input flex min-h-11 w-full flex-wrap items-center gap-1.5 text-left"
+        className="input flex min-h-11 w-full flex-wrap items-center gap-1.5 text-start"
       >
         {selected.length === 0 && <span className="text-slate-400">{placeholder}</span>}
         {selected.map((s) => (
@@ -49,7 +49,7 @@ export default function MultiSelect({
             {s} <X size={11} />
           </span>
         ))}
-        <ChevronDown size={15} className="ml-auto shrink-0 text-slate-500" />
+        <ChevronDown size={15} className="ms-auto shrink-0 text-slate-500" />
       </button>
 
       {open && (
@@ -75,7 +75,7 @@ export default function MultiSelect({
                     type="button"
                     key={opt}
                     onClick={() => toggle(opt)}
-                    className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-sm transition-colors hover:bg-slate-100 ${isSel ? "text-brand-light" : "text-slate-700"}`}
+                    className={`flex w-full items-center justify-between px-3 py-1.5 text-start text-sm transition-colors hover:bg-slate-100 ${isSel ? "text-brand-light" : "text-slate-700"}`}
                   >
                     {opt}
                     {isSel && <Check size={14} />}

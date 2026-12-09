@@ -143,7 +143,7 @@ export default function CheckoutForm({
           <div className="mt-3 grid gap-2 md:grid-cols-2">
             {(["contact", "net30"] as const).map((m) => (
               <button key={m} type="button" onClick={() => set("paymentMethod", m)}
-                className={`rounded-sm border p-3 text-left text-sm transition ${form.paymentMethod === m ? "border-brand/60 bg-brand/5" : "border-slate-200 bg-white hover:bg-slate-50"}`}>
+                className={`rounded-sm border p-3 text-start text-sm transition ${form.paymentMethod === m ? "border-brand/60 bg-brand/5" : "border-slate-200 bg-white hover:bg-slate-50"}`}>
                 <div className="font-bold">{m === "contact" ? "Contact me to arrange payment" : "Request Net 30 invoice"}</div>
                 <div className="text-slate-600">{m === "contact" ? "We call or email you to settle it" : "For approved business accounts, due in 30 days"}</div>
               </button>

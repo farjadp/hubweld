@@ -25,7 +25,7 @@ export default function FulfillButton({ itemId, status }: { itemId: string; stat
   }
 
   return (
-    <div className="text-right">
+    <div className="text-end">
       <button onClick={mark} disabled={busy} className="btn-primary text-xs">
         {busy ? "…" : "Mark fulfilled"}
       </button>

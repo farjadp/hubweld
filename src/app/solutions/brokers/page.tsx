@@ -141,7 +141,7 @@ export default function BrokersPage() {
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
                 <Link href="/shop" className="btn-primary">
-                  Search Parts <ArrowRight size={18} />
+                  Search Parts <ArrowRight className="rtl:-scale-x-100" size={18} />
                 </Link>
                 <Link href="/register" className="btn-secondary">
                   Join the Network
@@ -193,7 +193,7 @@ export default function BrokersPage() {
                 href={cta.href}
                 className="mt-2 inline-flex w-fit items-center gap-2 text-sm font-bold text-brand transition-colors hover:text-brand-light"
               >
-                {cta.label} <ArrowRight size={15} />
+                {cta.label} <ArrowRight className="rtl:-scale-x-100" size={15} />
               </Link>
             </div>
           </section>
@@ -218,7 +218,7 @@ export default function BrokersPage() {
               </h2>
               <p className="mt-2 text-slate-600">Search millions of welding components from global suppliers — right now.</p>
               <div className="mt-5 flex flex-wrap justify-center gap-3">
-                <Link href="/shop" className="btn-primary">Search Parts <ArrowRight size={16} /></Link>
+                <Link href="/shop" className="btn-primary">Search Parts <ArrowRight className="rtl:-scale-x-100" size={16} /></Link>
                 <Link href="/register" className="btn-secondary">Create Free Account</Link>
               </div>
             </div>

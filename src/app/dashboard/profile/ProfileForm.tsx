@@ -192,7 +192,7 @@ export default function ProfileForm({ initial }: { initial: Initial }) {
             <div key={url} className="group relative aspect-square overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
               <img loading="lazy" decoding="async" src={url} alt="project" className="h-full w-full object-cover" />
               <button type="button" onClick={() => setForm((f) => ({ ...f, gallery: f.gallery.filter((g) => g !== url) }))}
-                className="absolute right-1 top-1 rounded-full bg-black/60 p-1 text-white opacity-0 transition-opacity group-hover:opacity-100 hover:bg-red-600">
+                className="absolute end-1 top-1 rounded-full bg-black/60 p-1 text-white opacity-0 transition-opacity group-hover:opacity-100 hover:bg-red-600">
                 <X size={13} />
               </button>
             </div>

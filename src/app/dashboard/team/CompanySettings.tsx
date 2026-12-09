@@ -142,8 +142,8 @@ export default function CompanySettings({
               <div>
                 <div className="font-semibold">
                   {a.label || a.name}
-                  {a.isDefault && <span className="badge ml-2 bg-blue-600/15 text-blue-700">Default</span>}
-                  {a.isBilling && <span className="badge ml-2 bg-slate-100 text-slate-600">Billing</span>}
+                  {a.isDefault && <span className="badge ms-2 bg-blue-600/15 text-blue-700">Default</span>}
+                  {a.isBilling && <span className="badge ms-2 bg-slate-100 text-slate-600">Billing</span>}
                 </div>
                 <div className="text-slate-600">
                   {[a.name, a.company].filter(Boolean).join(", ")} · {a.address}, {[a.city, a.region, a.postal].filter(Boolean).join(" ")}, {a.country}

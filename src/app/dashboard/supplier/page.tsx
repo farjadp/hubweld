@@ -38,7 +38,7 @@ export default async function SupplierDashboardPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-3xl font-black tracking-tight">{profile?.businessName || org.name}</h1>
-          <p className="text-slate-600">Supplier dashboard {org.supplierApproved ? <span className="badge ml-2 border border-emerald-600/30 bg-emerald-600/10 text-emerald-700">Verified</span> : <span className="badge ml-2 bg-slate-100">Pending verification</span>}</p>
+          <p className="text-slate-600">Supplier dashboard {org.supplierApproved ? <span className="badge ms-2 border border-emerald-600/30 bg-emerald-600/10 text-emerald-700">Verified</span> : <span className="badge ms-2 bg-slate-100">Pending verification</span>}</p>
         </div>
         <div className="flex gap-2">
           <Link href="/dashboard/team" className="btn-secondary text-sm">Team</Link>
@@ -71,7 +71,7 @@ export default async function SupplierDashboardPage() {
                     <Link href={`/dashboard/supplier/orders/${it.orderId}`} className="font-bold hover:text-brand line-clamp-1">{it.nameSnapshot}</Link>
                     <div className="text-xs text-slate-600">Order #{it.orderId.slice(-8).toUpperCase()} · Qty {it.quantity} · {new Date(it.order.createdAt).toLocaleDateString()}</div>
                   </div>
-                  <div className="text-right">
+                  <div className="text-end">
                     <div className="font-black">{formatCents(it.priceCents * it.quantity)}</div>
                     <div className="text-xs text-slate-500">{it.status}</div>
                   </div>

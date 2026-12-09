@@ -59,7 +59,7 @@ export default function TagManager({ initialTags }: { initialTags: Tag[] }) {
               <li key={tag.id} className="flex items-center justify-between px-5 py-3">
                 <div>
                   <span className="font-medium text-slate-900">{tag.name}</span>
-                  <span className="ml-2 text-xs text-slate-400">#{tag.slug} · {tag._count.posts} posts</span>
+                  <span className="ms-2 text-xs text-slate-400">#{tag.slug} · {tag._count.posts} posts</span>
                 </div>
                 <button onClick={() => del(tag.id)} className="flex items-center gap-1 rounded-lg border border-red-600/20 bg-red-600/10 px-2 py-1 text-xs text-brand hover:bg-red-600/20 transition-colors">
                   <Trash2 size={11} />

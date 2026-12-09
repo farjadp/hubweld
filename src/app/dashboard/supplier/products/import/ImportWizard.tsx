@@ -164,7 +164,7 @@ export default function ImportWizard({ history }: { history: ImportBatchDto[] })
               </div>
               <div className="mt-3 max-h-[28rem] overflow-auto">
                 <table className="w-full text-sm">
-                  <thead className="sticky top-0 bg-white text-left text-slate-600">
+                  <thead className="sticky top-0 bg-white text-start text-slate-600">
                     <tr><th className="py-1 pe-2">Row</th><th className="pe-2">Result</th><th className="pe-2">Part / SKU</th><th className="pe-2">Name</th><th>Details</th></tr>
                   </thead>
                   <tbody>

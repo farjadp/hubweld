@@ -147,7 +147,7 @@ function InvoiceCard({ invoice, shipCountry, orderCancelled }: { invoice: Invoic
         <span className="font-mono font-bold text-slate-900">{invoice.number}</span>
         <span className={`badge ${STATUS_STYLE[invoice.status] ?? "bg-slate-100"}`}>{invoice.status}</span>
         {overdue && <span className="badge bg-red-600/15 text-brand">Overdue</span>}
-        <span className="ml-auto font-mono font-bold">{formatCents(invoice.amountCents)}</span>
+        <span className="ms-auto font-mono font-bold">{formatCents(invoice.amountCents)}</span>
       </div>
       <div className="mt-1 text-xs text-slate-500">
         Issued {date(invoice.issuedAt)}{invoice.dueAt ? ` · due ${date(invoice.dueAt)}` : ""}

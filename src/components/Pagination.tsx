@@ -46,10 +46,10 @@ export function Pagination({
       {page > 1 ? (
         <Link href={href(page - 1)} rel="prev" aria-label="Previous page"
           className={`${box} border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50`}>
-          <ChevronLeft size={14} />
+          <ChevronLeft className="rtl:-scale-x-100" size={14} />
         </Link>
       ) : (
-        <span aria-hidden className={`${box} border-slate-200 bg-slate-50 text-slate-300`}><ChevronLeft size={14} /></span>
+        <span aria-hidden className={`${box} border-slate-200 bg-slate-50 text-slate-300`}><ChevronLeft className="rtl:-scale-x-100" size={14} /></span>
       )}
 
       {windowed.map((p, i) =>
@@ -65,10 +65,10 @@ export function Pagination({
       {page < pageCount ? (
         <Link href={href(page + 1)} rel="next" aria-label="Next page"
           className={`${box} border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50`}>
-          <ChevronRight size={14} />
+          <ChevronRight className="rtl:-scale-x-100" size={14} />
         </Link>
       ) : (
-        <span aria-hidden className={`${box} border-slate-200 bg-slate-50 text-slate-300`}><ChevronRight size={14} /></span>
+        <span aria-hidden className={`${box} border-slate-200 bg-slate-50 text-slate-300`}><ChevronRight className="rtl:-scale-x-100" size={14} /></span>
       )}
     </nav>
   );

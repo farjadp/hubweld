@@ -97,7 +97,7 @@ textarea {
     @apply inline-flex items-center rounded-sm px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider;
   }
   .section-label {
-    @apply inline-flex items-center gap-2 border-l border-brand pl-2.5 font-mono text-[11px] font-semibold uppercase tracking-machine text-slate-500;
+    @apply inline-flex items-center gap-2 border-s border-brand ps-2.5 font-mono text-[11px] font-semibold uppercase tracking-machine text-slate-500;
   }
 
   /* ── Weld-seam divider: the stitched joint between sections ─────── */
@@ -199,7 +199,7 @@ textarea {
 /* TipTap editor placeholder */
 .tiptap p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
-  float: left;
+  float: inline-start;
   color: #a3aab4;
   pointer-events: none;
   height: 0;
@@ -246,7 +246,7 @@ textarea {
 }
 .prose-blog ul,
 .prose-blog ol {
-  padding-left: 1.5em;
+  padding-inline-start: 1.5em;
   margin-bottom: 1.4em;
 }
 /* Tailwind's preflight strips list markers; the ::marker colour below needs them back. */
@@ -263,7 +263,7 @@ textarea {
   color: #c22127;
 }
 .prose-blog blockquote {
-  border-left: 1px solid #c22127;
+  border-inline-start: 1px solid #c22127;
   padding: 0.75em 1.25em;
   margin: 1.75em 0;
   background: #f3f5f7;
@@ -322,7 +322,7 @@ textarea {
 .prose-blog th {
   border-bottom: 1px solid #d5dae0;
   padding: 0.6em 1em;
-  text-align: left;
+  text-align: start;
   color: #6b7280;
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 0.7rem;
@@ -356,11 +356,32 @@ textarea {
 }
 /* The short answer an article opens with — what AI overviews quote. */
 .prose-blog .answer {
-  border-left: 3px solid #c22127;
+  border-inline-start: 3px solid #c22127;
   background: #ffffff;
   padding: 1em 1.25em;
   margin-bottom: 1.6em;
 }
 .prose-blog .answer p:last-child {
   margin-bottom: 0;
+}
+
+/* ═══ Persian (lang="fa") ═══════════════════════════════════════════
+   Vazirmatn for every family, so condensed display and mono labels don't
+   fall back to a Latin face with poor Persian glyphs. Letter-spacing breaks
+   Persian letter joins and uppercase does nothing for it, so both are
+   cleared, except inside content kept in English (EnglishOnly, lang="en"). */
+html[lang="fa"] {
+  --font-body: var(--font-fa);
+  --font-display: var(--font-fa);
+}
+html[lang="fa"] body {
+  line-height: 1.75;
+}
+html[lang="fa"] :where(*:not([lang="en"], [lang="en"] *)) {
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+/* Keep codes, part numbers and prices in Latin mono, read left to right. */
+html[lang="fa"] .font-mono {
+  font-family: var(--font-mono), var(--font-fa), ui-monospace, monospace;
 }

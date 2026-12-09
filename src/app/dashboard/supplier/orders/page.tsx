@@ -36,7 +36,7 @@ export default async function SupplierOrdersPage() {
                 <div className="text-xs text-slate-600">Order #{it.orderId.slice(-8).toUpperCase()} · Buyer: {it.order.buyer.name} · {new Date(it.order.createdAt).toLocaleDateString()}</div>
                 <div className="text-xs text-slate-500">Ship to: {it.order.shipCity}, {it.order.shipRegion} {it.order.shipCountry}</div>
               </div>
-              <div className="text-right">
+              <div className="text-end">
                 <div className="font-black">{formatCents(it.priceCents * it.quantity)}</div>
                 <div className="text-xs text-slate-500">Qty {it.quantity}</div>
                 <span className="badge mt-1 bg-slate-100 text-xs">{it.status}</span>

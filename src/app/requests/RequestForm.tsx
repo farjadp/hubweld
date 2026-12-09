@@ -133,7 +133,7 @@ export default function RequestForm({ initial, requestId, maxItems = MAX_ITEMS }
                 </label>
               ))}
               {v.items.length > 1 && (
-                <button type="button" onClick={() => set("items", v.items.filter((_, n) => n !== i))} className="ml-auto inline-flex items-center gap-1 text-sm text-slate-500 hover:text-brand">
+                <button type="button" onClick={() => set("items", v.items.filter((_, n) => n !== i))} className="ms-auto inline-flex items-center gap-1 text-sm text-slate-500 hover:text-brand">
                   <Trash2 size={14} /> Remove
                 </button>
               )}
@@ -207,7 +207,7 @@ export default function RequestForm({ initial, requestId, maxItems = MAX_ITEMS }
             {v.photos.map((url) => (
               <li key={url} className="relative aspect-square overflow-hidden rounded-sm border border-slate-200 bg-slate-100">
                 <img src={url} alt="" className="h-full w-full object-cover" />
-                <button type="button" aria-label="Remove photo" onClick={() => set("photos", v.photos.filter((p) => p !== url))} className="absolute right-1 top-1 rounded-sm bg-white/90 p-0.5 text-slate-700 hover:text-brand">
+                <button type="button" aria-label="Remove photo" onClick={() => set("photos", v.photos.filter((p) => p !== url))} className="absolute end-1 top-1 rounded-sm bg-white/90 p-0.5 text-slate-700 hover:text-brand">
                   <X size={14} />
                 </button>
               </li>

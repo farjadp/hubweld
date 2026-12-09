@@ -80,8 +80,8 @@ export default function CompareMatrix({
       <div className="card -mx-4 overflow-x-auto sm:mx-0">
         <table className="w-full min-w-[640px] border-collapse text-sm">
           <thead>
-            <tr className="border-b border-slate-200 text-left align-bottom">
-              <th className="py-2 pr-3 font-semibold text-slate-500">Line</th>
+            <tr className="border-b border-slate-200 text-start align-bottom">
+              <th className="py-2 pe-3 font-semibold text-slate-500">Line</th>
               {quotes.map((q) => (
                 <th key={q.id} className="px-3 py-2">
                   <div className="font-bold text-slate-900">{q.label}</div>
@@ -102,7 +102,7 @@ export default function CompareMatrix({
               const fast = fastest(it);
               return (
                 <tr key={it.id} className="border-b border-slate-100 align-top">
-                  <td className="py-2 pr-3 text-slate-700">
+                  <td className="py-2 pe-3 text-slate-700">
                     {it.quantity} × {it.description}
                     {it.awarded && <div className="text-xs font-semibold text-green-700">Awarded</div>}
                   </td>
@@ -146,7 +146,7 @@ export default function CompareMatrix({
               );
             })}
             <tr className="border-b border-slate-100">
-              <td className="py-2 pr-3 text-slate-500">Freight</td>
+              <td className="py-2 pe-3 text-slate-500">Freight</td>
               {quotes.map((q) => (
                 <td key={q.id} className="px-3 py-2 font-mono">
                   {formatAmount(q.shippingCents, asCurrency(q.currency))}
@@ -155,7 +155,7 @@ export default function CompareMatrix({
               ))}
             </tr>
             <tr>
-              <td className="py-2 pr-3 font-bold text-slate-900">Total incl. freight</td>
+              <td className="py-2 pe-3 font-bold text-slate-900">Total incl. freight</td>
               {quotes.map((q) => (
                 <td key={q.id} className="px-3 py-2 font-mono font-bold">
                   {formatAmount(q.totalCents, asCurrency(q.currency))}

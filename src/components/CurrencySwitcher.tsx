@@ -2,6 +2,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ChevronDown, Check } from "lucide-react";
+import { useT } from "@/lib/i18n/client";
+import { shell } from "@/lib/i18n/messages/common";
 import { CURRENCIES, CURRENCY_COOKIE, CURRENCY_LABEL, type Currency } from "@/lib/currency";
 
 /**
@@ -14,6 +16,7 @@ export function CurrencySwitcher({ current }: { current: Currency }) {
   const [pending, startTransition] = useTransition();
   const ref = useRef<HTMLDivElement>(null);
   const router = useRouter();
+  const t = useT(shell);
 
   useEffect(() => {
     function onClick(e: MouseEvent) {
@@ -33,7 +36,7 @@ export function CurrencySwitcher({ current }: { current: Currency }) {
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen((v) => !v)}
-        aria-label="Change display currency"
+        aria-label={t("changeCurrency")}
         aria-expanded={open}
         className="flex items-center gap-1 rounded-sm px-2 py-1.5 font-mono text-xs font-semibold uppercase tracking-wider text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50"
         disabled={pending}
@@ -43,13 +46,13 @@ export function CurrencySwitcher({ current }: { current: Currency }) {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-[calc(100%+8px)] z-50 w-60 overflow-hidden rounded-sm border border-slate-200 bg-white shadow-plate">
+        <div className="absolute end-0 top-[calc(100%+8px)] z-50 w-60 overflow-hidden rounded-sm border border-slate-200 bg-white shadow-plate">
           <div className="p-1.5">
             {CURRENCIES.map((c) => (
               <button
                 key={c}
                 onClick={() => choose(c)}
-                className="flex w-full items-center justify-between gap-3 rounded-sm px-3 py-2 text-left text-sm text-slate-700 transition-colors hover:bg-slate-50"
+                className="flex w-full items-center justify-between gap-3 rounded-sm px-3 py-2 text-start text-sm text-slate-700 transition-colors hover:bg-slate-50"
               >
                 <span className="font-mono text-xs uppercase tracking-wider">{CURRENCY_LABEL[c]}</span>
                 {c === current && <Check size={13} className="text-brand" />}
@@ -57,7 +60,7 @@ export function CurrencySwitcher({ current }: { current: Currency }) {
             ))}
           </div>
           <p className="border-t border-slate-200 px-3 py-2.5 text-[11px] leading-relaxed text-slate-500">
-            Orders are charged in Canadian dollars. Other currencies are indicative conversions.
+            {t("currencyNote")}
           </p>
         </div>
       )}

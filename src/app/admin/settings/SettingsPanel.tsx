@@ -112,7 +112,7 @@ export default function SettingsPanel({ initial }: { initial: SettingsView }) {
             <button type="button" className="btn-secondary text-sm" onClick={refresh} disabled={busy}>Refresh now</button>
           </div>
           <table className="w-full text-sm">
-            <thead className="text-left text-slate-600"><tr><th className="py-1">Currency</th><th>Rate</th><th>As of</th><th>Source</th></tr></thead>
+            <thead className="text-start text-slate-600"><tr><th className="py-1">Currency</th><th>Rate</th><th>As of</th><th>Source</th></tr></thead>
             <tbody>
               {view.rates.map((r) => (
                 <tr key={r.currency} className="border-t border-slate-100">

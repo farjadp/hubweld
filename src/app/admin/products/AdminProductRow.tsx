@@ -40,7 +40,7 @@ export default function AdminProductRow({ product, formattedPrice }: { product: 
         <Link href={`/shop/p/${product.slug}`} className="font-bold hover:text-brand line-clamp-1">{product.name}</Link>
         <div className="text-xs text-slate-600">{product.supplierName} · {product.categoryName} · SKU {product.sku}</div>
       </div>
-      <div className="text-right text-sm">
+      <div className="text-end text-sm">
         <div className="font-black">{formattedPrice}</div>
         <div className="text-xs text-slate-500">Stock {product.stock}</div>
       </div>

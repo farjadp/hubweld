@@ -34,8 +34,8 @@ export default async function AdminAuctionsPage({ searchParams }: { searchParams
         <Link href="/admin/auctions?filter=cancelled-with-bids" className={flagged ? "font-bold" : "text-slate-500"}>Cancelled with bids</Link>
       </div>
       <table className="mt-6 w-full text-sm">
-        <thead className="text-left text-xs uppercase tracking-wider text-slate-500">
-          <tr><th className="py-2">Lot</th><th>Seller</th><th>Status</th><th className="text-right">Opening</th><th className="text-right">Bids</th><th>Closes</th></tr>
+        <thead className="text-start text-xs uppercase tracking-wider text-slate-500">
+          <tr><th className="py-2">Lot</th><th>Seller</th><th>Status</th><th className="text-end">Opening</th><th className="text-end">Bids</th><th>Closes</th></tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
           {lots.map((a) => (
@@ -43,8 +43,8 @@ export default async function AdminAuctionsPage({ searchParams }: { searchParams
               <td className="py-2"><Link href={`/auctions/${a.id}`} className="font-semibold hover:underline">{a.title}</Link><div className="text-xs text-slate-500">{a._count.items} items{a.cancelReason ? ` · "${a.cancelReason}"` : ""}</div></td>
               <td>{a.sellerOrg.name}</td>
               <td>{STATUS_LABEL[effectiveStatus(a, now)]}</td>
-              <td className="text-right">{formatCents(a.openingBidCents)}</td>
-              <td className="text-right">{a._count.bids}</td>
+              <td className="text-end">{formatCents(a.openingBidCents)}</td>
+              <td className="text-end">{a._count.bids}</td>
               <td className="text-xs">{a.closesAt.toLocaleString("en-CA")}</td>
             </tr>
           ))}

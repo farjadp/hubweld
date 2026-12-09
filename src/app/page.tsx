@@ -75,7 +75,7 @@ function SectionHead({ title, href, hrefLabel }: { title: string; href?: string;
         {href && (
           <Link href={href} className="group inline-flex shrink-0 items-center gap-1.5 pb-1 font-mono text-xs uppercase tracking-wider text-slate-600 transition-colors hover:text-brand-light">
             {hrefLabel ?? "View all"}
-            <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
+            <ArrowRight size={13} className="rtl:-scale-x-100 transition-transform group-hover:translate-x-0.5" />
           </Link>
         )}
       </div>
@@ -167,7 +167,7 @@ export default async function HomePage() {
                 </p>
                 <div className="forge-rise-2 mt-9 flex flex-wrap gap-4">
                   <Link href="/jobs/new" className="btn-primary">
-                    Post a Job <ArrowRight size={17} />
+                    Post a Job <ArrowRight className="rtl:-scale-x-100" size={17} />
                   </Link>
                   <Link href="/register?role=WELDER" className="btn-secondary">
                     Join as a Welder
@@ -247,7 +247,7 @@ export default async function HomePage() {
             unoptimized
           />
           <div className="absolute inset-0 bg-gradient-to-r from-ink-900/95 via-ink-900/75 to-ink-900/30" />
-          <div className="absolute inset-y-0 left-0 w-1.5 hazard" aria-hidden />
+          <div className="absolute inset-y-0 start-0 w-1.5 hazard" aria-hidden />
           <div className="relative flex min-h-[320px] items-center px-8 py-12 md:px-14">
             <div className="max-w-xl">
               <h2 className="font-display text-4xl font-bold uppercase leading-none tracking-tight text-slate-900 md:text-5xl">
@@ -257,7 +257,7 @@ export default async function HomePage() {
                 Join the HubWeld network and receive job opportunities matched to your skills, location, and availability.
               </p>
               <Link href="/register?role=WELDER" className="btn-primary mt-7 inline-flex">
-                Apply as a Welder <ArrowRight size={17} />
+                Apply as a Welder <ArrowRight className="rtl:-scale-x-100" size={17} />
               </Link>
             </div>
           </div>
@@ -278,7 +278,7 @@ export default async function HomePage() {
             Post jobs with photos, get notified the moment a bid or message lands, and reorder parts from your phone. Available for iPhone and Android.
           </p>
           <Link href="/app" className="group mt-4 inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-slate-600 transition-colors hover:text-brand-light">
-            Install guide for iOS &amp; Android <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
+            Install guide for iOS &amp; Android <ArrowRight size={13} className="rtl:-scale-x-100 transition-transform group-hover:translate-x-0.5" />
           </Link>
         </div>
         <div className="flex flex-col gap-3">
@@ -341,7 +341,7 @@ export default async function HomePage() {
                     <span>{j._count.bids} bid{j._count.bids !== 1 ? "s" : ""}</span>
                   </div>
                 </div>
-                <ArrowRight size={16} className="shrink-0 text-slate-400 transition-all group-hover:translate-x-0.5 group-hover:text-brand-light" />
+                <ArrowRight size={16} className="rtl:-scale-x-100 shrink-0 text-slate-400 transition-all group-hover:translate-x-0.5 group-hover:text-brand-light" />
               </Link>
             ))}
           </div>
@@ -369,7 +369,7 @@ export default async function HomePage() {
                     </div>
                   )}
                   {post.category && (
-                    <span className="absolute bottom-3 left-3 rounded-sm border border-brand/40 bg-ink-900/85 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-machine text-brand-light">
+                    <span className="absolute bottom-3 start-3 rounded-sm border border-brand/40 bg-ink-900/85 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-machine text-brand-light">
                       {post.category.name}
                     </span>
                   )}
@@ -379,7 +379,7 @@ export default async function HomePage() {
                   {post.excerpt && <p className="mt-2 text-sm leading-relaxed text-slate-600 line-clamp-2">{post.excerpt}</p>}
                   <div className="mt-auto flex items-center justify-between pt-4 font-mono text-[11px] uppercase tracking-wider text-slate-500">
                     <span>{new Date(post.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
-                    <span className="inline-flex items-center gap-1 text-brand-light">Read <ArrowRight size={11} /></span>
+                    <span className="inline-flex items-center gap-1 text-brand-light">Read <ArrowRight className="rtl:-scale-x-100" size={11} /></span>
                   </div>
                 </div>
               </Link>

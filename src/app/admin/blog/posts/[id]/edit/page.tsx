@@ -30,7 +30,7 @@ export default async function EditPostPage({ params }: { params: { id: string } 
       <div className="mb-7 flex items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <Link href="/admin/blog" className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:text-slate-900 transition-colors">
-            <ArrowLeft size={15} />
+            <ArrowLeft className="rtl:-scale-x-100" size={15} />
           </Link>
           <div>
             <h1 className="text-2xl font-black tracking-tight text-slate-900">Edit Post</h1>

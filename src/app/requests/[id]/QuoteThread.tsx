@@ -79,7 +79,7 @@ export default function QuoteThread({
       ) : (
         <ul className="max-h-64 space-y-2 overflow-y-auto">
           {messages.map((m) => (
-            <li key={m.id} className={`rounded-sm px-3 py-2 ${m.mine ? "ml-8 bg-slate-100" : "mr-8 bg-blue-600/5"}`}>
+            <li key={m.id} className={`rounded-sm px-3 py-2 ${m.mine ? "ms-8 bg-slate-100" : "me-8 bg-blue-600/5"}`}>
               <div className="whitespace-pre-line">{m.body}</div>
               <div className="mt-0.5 text-xs text-slate-500">
                 {m.mine ? "You" : m.side === "BUYER" ? "Buyer" : label} · {new Date(m.createdAt).toLocaleString("en-CA", { dateStyle: "medium", timeStyle: "short" })}

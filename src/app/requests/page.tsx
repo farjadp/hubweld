@@ -102,8 +102,8 @@ export default async function RequestBoardPage({ searchParams }: { searchParams:
       <form className="mt-6 flex flex-wrap gap-2" action="/requests">
         <label className="relative min-w-[240px] flex-1">
           <span className="sr-only">Search requests</span>
-          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input name="q" defaultValue={q} placeholder="Part number, brand or item" className="input pl-9" />
+          <Search size={16} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input name="q" defaultValue={q} placeholder="Part number, brand or item" className="input ps-9" />
         </label>
         <label className="flex items-center gap-2 rounded-sm border border-slate-300 bg-white px-4 text-sm text-slate-700">
           <input type="checkbox" name="soon" value="1" defaultChecked={soon} /> Closing in 48 h

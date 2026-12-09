@@ -403,12 +403,12 @@ export default function ProjectBoard() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-xs text-slate-400 uppercase tracking-wider">
-                <th className="text-left px-4 py-3 font-semibold">Task</th>
-                <th className="text-left px-4 py-3 font-semibold hidden md:table-cell">Phase</th>
-                <th className="text-left px-4 py-3 font-semibold">Assignee</th>
-                <th className="text-left px-4 py-3 font-semibold hidden sm:table-cell">Priority</th>
-                <th className="text-left px-4 py-3 font-semibold">Status</th>
-                <th className="text-left px-4 py-3 font-semibold hidden md:table-cell">Due Date</th>
+                <th className="text-start px-4 py-3 font-semibold">Task</th>
+                <th className="text-start px-4 py-3 font-semibold hidden md:table-cell">Phase</th>
+                <th className="text-start px-4 py-3 font-semibold">Assignee</th>
+                <th className="text-start px-4 py-3 font-semibold hidden sm:table-cell">Priority</th>
+                <th className="text-start px-4 py-3 font-semibold">Status</th>
+                <th className="text-start px-4 py-3 font-semibold hidden md:table-cell">Due Date</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">

@@ -32,7 +32,7 @@ function PostJobScene() {
       <div>
         <div className="font-mono text-[9px] uppercase tracking-machine text-slate-500">Title</div>
         <div className="mt-1 rounded-sm border border-brand/60 bg-white px-2.5 py-2 text-[12px] font-medium text-slate-900">
-          <span className="demo-anim inline-block overflow-hidden whitespace-nowrap border-r-2 border-brand align-bottom animate-[type_1100ms_steps(20,end)_200ms_both,caret_800ms_step-end_infinite]">
+          <span className="demo-anim inline-block overflow-hidden whitespace-nowrap border-e-2 border-brand align-bottom animate-[type_1100ms_steps(20,end)_200ms_both,caret_800ms_step-end_infinite]">
             Pipe repair — Unit 4
           </span>
         </div>
@@ -64,7 +64,7 @@ function PostJobScene() {
             <Check size={13} /> Posted
           </span>
         </div>
-        <Tap className="left-1/2 top-1/2 -ml-5 -mt-5 [animation-delay:2900ms]" />
+        <Tap className="left-1/2 top-1/2 -ms-5 -mt-5 [animation-delay:2900ms]" />
       </div>
     </div>
   );
@@ -92,7 +92,7 @@ function BidsScene() {
               <Star size={9} className="fill-amber-400 text-amber-400" /> {b.rating}
             </div>
           </div>
-          <div className="text-right">
+          <div className="text-end">
             <div className="font-display text-[15px] font-bold tabular-nums text-slate-900">{b.price}</div>
             {i === 0 && (
               <div className="relative mt-0.5 h-5">
@@ -100,7 +100,7 @@ function BidsScene() {
                 <span className="demo-anim absolute inset-0 flex items-center justify-center gap-0.5 rounded-sm bg-green-600 text-[9px] font-bold uppercase tracking-wider text-white opacity-0 animate-pop-in [animation-delay:3400ms]">
                   <Check size={9} /> Done
                 </span>
-                <Tap className="-right-2 -top-2 [animation-delay:3100ms]" />
+                <Tap className="-end-2 -top-2 [animation-delay:3100ms]" />
               </div>
             )}
           </div>
@@ -114,18 +114,18 @@ function ChatScene() {
   return (
     <div className="flex h-full flex-col p-4">
       <div className="flex flex-1 flex-col justify-end gap-2">
-        <div className="demo-anim max-w-[80%] self-start rounded-md rounded-bl-none bg-white px-3 py-2 text-[12px] text-slate-800 shadow-plate-sm animate-rise-in [animation-delay:300ms]">
+        <div className="demo-anim max-w-[80%] self-start rounded-md rounded-es-none bg-white px-3 py-2 text-[12px] text-slate-800 shadow-plate-sm animate-rise-in [animation-delay:300ms]">
           I can be on site tomorrow at 8.
         </div>
-        <div className="demo-anim max-w-[80%] self-end rounded-md rounded-br-none bg-brand px-3 py-2 text-[12px] text-white animate-rise-in [animation-delay:1300ms]">
+        <div className="demo-anim max-w-[80%] self-end rounded-md rounded-ee-none bg-brand px-3 py-2 text-[12px] text-white animate-rise-in [animation-delay:1300ms]">
           Perfect. Gate code is 4471.
         </div>
         {/* Typing dots sit where the reply lands, then hand over to it. */}
         <div className="relative max-w-[80%] self-start">
-          <div className="demo-anim rounded-md rounded-bl-none bg-white px-3 py-2 text-[12px] text-slate-800 shadow-plate-sm animate-rise-in [animation-delay:3100ms]">
+          <div className="demo-anim rounded-md rounded-es-none bg-white px-3 py-2 text-[12px] text-slate-800 shadow-plate-sm animate-rise-in [animation-delay:3100ms]">
             See you then. Bringing the TIG rig.
           </div>
-          <div className="demo-anim absolute bottom-0 left-0 flex gap-1 motion-reduce:hidden rounded-md rounded-bl-none bg-white px-3 py-2.5 shadow-plate-sm animate-[rise-in_400ms_ease-out_2100ms_both,fade-out_200ms_ease-out_3000ms_both]">
+          <div className="demo-anim absolute bottom-0 start-0 flex gap-1 motion-reduce:hidden rounded-md rounded-es-none bg-white px-3 py-2.5 shadow-plate-sm animate-[rise-in_400ms_ease-out_2100ms_both,fade-out_200ms_ease-out_3000ms_both]">
             <span className="h-1.5 w-1.5 rounded-full bg-slate-500 animate-dot-pulse" />
             <span className="h-1.5 w-1.5 rounded-full bg-slate-500 animate-dot-pulse [animation-delay:150ms]" />
             <span className="h-1.5 w-1.5 rounded-full bg-slate-500 animate-dot-pulse [animation-delay:300ms]" />
@@ -161,7 +161,7 @@ function OrderScene() {
                 <Check size={12} /> Added
               </span>
             </div>
-            <Tap className="left-1/2 top-1/2 -ml-5 -mt-5 [animation-delay:1100ms]" />
+            <Tap className="left-1/2 top-1/2 -ms-5 -mt-5 [animation-delay:1100ms]" />
           </div>
         </div>
       </div>
@@ -203,19 +203,19 @@ export function AppHeroDemo() {
   return (
     <div className="relative mx-auto w-[260px] shrink-0 md:w-[280px]">
       {/* Sparks around the phone */}
-      <span className="demo-anim absolute -left-6 top-10 h-3 w-3 rotate-45 bg-brand-light animate-spark" aria-hidden />
-      <span className="demo-anim absolute -right-4 top-1/3 h-2 w-2 rotate-45 bg-amber-400 animate-spark [animation-delay:500ms]" aria-hidden />
-      <span className="demo-anim absolute -left-3 bottom-32 h-2 w-2 rotate-45 bg-amber-400 animate-spark [animation-delay:1000ms]" aria-hidden />
+      <span className="demo-anim absolute -start-6 top-10 h-3 w-3 rotate-45 bg-brand-light animate-spark" aria-hidden />
+      <span className="demo-anim absolute -end-4 top-1/3 h-2 w-2 rotate-45 bg-amber-400 animate-spark [animation-delay:500ms]" aria-hidden />
+      <span className="demo-anim absolute -start-3 bottom-32 h-2 w-2 rotate-45 bg-amber-400 animate-spark [animation-delay:1000ms]" aria-hidden />
 
       {/* Floating status chips (desktop only, they sit outside the phone) */}
-      <div className="demo-anim absolute -left-40 top-24 z-10 hidden items-center gap-2 rounded-sm border border-slate-200 bg-white px-3 py-2 shadow-plate animate-float lg:flex" aria-hidden>
+      <div className="demo-anim absolute -start-40 top-24 z-10 hidden items-center gap-2 rounded-sm border border-slate-200 bg-white px-3 py-2 shadow-plate animate-float lg:flex" aria-hidden>
         <Bell size={14} className="text-brand" />
         <div className="leading-tight">
           <div className="text-[11px] font-semibold text-slate-900">New bid</div>
           <div className="font-mono text-[9px] uppercase tracking-wider text-slate-500">$1,250 · 2 min ago</div>
         </div>
       </div>
-      <div className="demo-anim absolute -left-36 bottom-28 z-10 hidden items-center gap-2 rounded-sm border border-slate-200 bg-white px-3 py-2 shadow-plate animate-float [animation-delay:2500ms] lg:flex" aria-hidden>
+      <div className="demo-anim absolute -start-36 bottom-28 z-10 hidden items-center gap-2 rounded-sm border border-slate-200 bg-white px-3 py-2 shadow-plate animate-float [animation-delay:2500ms] lg:flex" aria-hidden>
         <Truck size={14} className="text-green-600" />
         <div className="leading-tight">
           <div className="text-[11px] font-semibold text-slate-900">Order shipped</div>
@@ -268,7 +268,7 @@ export function AppHeroDemo() {
                   <Icon size={15} />
                   <span className="text-[8px] font-medium">{label}</span>
                   {id === "cart" && scene === 3 && (
-                    <span className="demo-anim absolute -top-1 right-2 grid h-3.5 min-w-[14px] place-items-center rounded-full bg-brand px-1 font-mono text-[8px] font-bold text-white animate-pop-in [animation-delay:1500ms]">
+                    <span className="demo-anim absolute -top-1 end-2 grid h-3.5 min-w-[14px] place-items-center rounded-full bg-brand px-1 font-mono text-[8px] font-bold text-white animate-pop-in [animation-delay:1500ms]">
                       1
                     </span>
                   )}
@@ -287,7 +287,7 @@ export function AppHeroDemo() {
             key={s.label}
             type="button"
             onClick={() => setScene(i)}
-            className={`text-left font-mono text-[9px] uppercase tracking-wider transition-colors ${i === scene ? "text-slate-900" : "text-slate-400 hover:text-slate-700"}`}
+            className={`text-start font-mono text-[9px] uppercase tracking-wider transition-colors ${i === scene ? "text-slate-900" : "text-slate-400 hover:text-slate-700"}`}
           >
             <span className="mb-1.5 block h-[3px] overflow-hidden rounded-full bg-slate-200">
               {i === scene && <span key={scene} className="block h-full origin-left bg-brand animate-fill" />}

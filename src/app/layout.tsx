@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Barlow, Barlow_Condensed, IBM_Plex_Mono } from "next/font/google";
+import { Barlow, Barlow_Condensed, IBM_Plex_Mono, Vazirmatn } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/Providers";
 import { Navbar } from "@/components/Navbar";
@@ -8,6 +8,10 @@ import { FooterStoreLinks } from "@/components/StoreBadges";
 import { getAppLinks } from "@/lib/app-links";
 import { getDisplayCurrency } from "@/lib/currency.server";
 import { SITE_URL } from "@/lib/site";
+import { getLocale, getT } from "@/lib/i18n/server";
+import { dirOf } from "@/lib/i18n/config";
+import { LocaleProvider } from "@/lib/i18n/client";
+import { shell } from "@/lib/i18n/messages/common";
 
 const fontBody = Barlow({
   subsets: ["latin"],
@@ -19,6 +23,13 @@ const fontDisplay = Barlow_Condensed({
   subsets: ["latin"],
   weight: ["500", "600", "700", "800"],
   variable: "--font-display",
+  display: "swap",
+});
+// Persian text. Loaded on every page but only applied under lang="fa" (globals.css).
+const fontFa = Vazirmatn({
+  subsets: ["arabic", "latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-fa",
   display: "swap",
 });
 const fontMono = IBM_Plex_Mono({
@@ -56,6 +67,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const currency = getDisplayCurrency();
+  const locale = getLocale();
+  const t = getT(shell, locale);
   const appLinks = getAppLinks();
   const orgLd = {
     "@context": "https://schema.org",
@@ -88,47 +101,48 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   };
   const footerCols: { title: string; links: { label: string; href: string }[] }[] = [
     {
-      title: "Platform",
+      title: t("colPlatform"),
       links: [
-        { label: "Parts Shop", href: "/shop" },
-        { label: "Job Board", href: "/jobs" },
-        { label: "Welder Directory", href: "/directory" },
-        { label: "Blog", href: "/blog" },
-        { label: "Mobile App", href: "/app" },
+        { label: t("partsShop"), href: "/shop" },
+        { label: t("jobBoard"), href: "/jobs" },
+        { label: t("welderDirectory"), href: "/directory" },
+        { label: t("blog"), href: "/blog" },
+        { label: t("mobileApp"), href: "/app" },
       ],
     },
     {
-      title: "Solutions",
+      title: t("colSolutions"),
       links: [
-        { label: "For Distributors", href: "/solutions/distributors" },
-        { label: "For Brokers & Dealers", href: "/solutions/brokers" },
-        { label: "For System Integrators", href: "/solutions/integrators" },
+        { label: t("forDistributors"), href: "/solutions/distributors" },
+        { label: t("forBrokers"), href: "/solutions/brokers" },
+        { label: t("forIntegrators"), href: "/solutions/integrators" },
       ],
     },
     {
-      title: "Company",
+      title: t("colCompany"),
       links: [
-        { label: "About Us", href: "/about" },
-        { label: "Our Product", href: "/about/product" },
-        { label: "Team", href: "/about/team" },
+        { label: t("aboutUs"), href: "/about" },
+        { label: t("ourProduct"), href: "/about/product" },
+        { label: t("team"), href: "/about/team" },
       ],
     },
     {
-      title: "Get Started",
+      title: t("colGetStarted"),
       links: [
-        { label: "Post a Job", href: "/jobs/new" },
-        { label: "Join as a Welder", href: "/register?role=WELDER" },
-        { label: "Sell as a Supplier", href: "/register?role=SUPPLIER" },
-        { label: "Sign In", href: "/login" },
+        { label: t("postJob"), href: "/jobs/new" },
+        { label: t("joinWelder"), href: "/register?role=WELDER" },
+        { label: t("sellSupplier"), href: "/register?role=SUPPLIER" },
+        { label: t("signIn"), href: "/login" },
       ],
     },
   ];
 
   return (
-    <html lang="en" className={`${fontBody.variable} ${fontDisplay.variable} ${fontMono.variable}`}>
+    <html lang={locale} dir={dirOf(locale)} className={`${fontBody.variable} ${fontDisplay.variable} ${fontMono.variable} ${fontFa.variable}`}>
       <body className="font-sans antialiased">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(orgLd) }} />
         <Providers>
+          <LocaleProvider locale={locale}>
           <Navbar currency={currency} />
           <main className="mx-auto w-[min(1180px,calc(100%-32px))]">{children}</main>
           <footer className="mt-24 bg-ink-800">
@@ -144,10 +158,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                     <span className="font-display text-xl font-bold uppercase tracking-machine text-slate-900">HubWeld</span>
                   </div>
                   <p className="mt-4 max-w-[26ch] text-sm leading-relaxed text-slate-600">
-                    The industrial welding parts and fabrication network — built for real-world deadlines.
+                    {t("footerTagline")}
                   </p>
                   <div className="mt-6">
-                    <h3 className="font-mono text-[11px] font-semibold uppercase tracking-machine text-slate-500">Get the app</h3>
+                    <h3 className="font-mono text-[11px] font-semibold uppercase tracking-machine text-slate-500">{t("getTheApp")}</h3>
                     <div className="mt-3">
                       <FooterStoreLinks links={appLinks} />
                     </div>
@@ -171,15 +185,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </div>
             <div className="border-t border-slate-200">
               <div className="mx-auto flex w-[min(1180px,calc(100%-32px))] flex-wrap items-center justify-between gap-2 py-5 font-mono text-[11px] uppercase tracking-wider text-slate-500">
-                <span>© {new Date().getFullYear()} HubWeld · Certified Welding &amp; Fabrication Network</span>
+                <span>{t("copyright", { year: String(new Date().getFullYear()) })}</span>
                 <span className="flex gap-4">
-                  <Link href="/privacy" className="hover:text-slate-900">Privacy</Link>
-                  <Link href="/terms" className="hover:text-slate-900">Terms</Link>
+                  <Link href="/privacy" className="hover:text-slate-900">{t("privacy")}</Link>
+                  <Link href="/terms" className="hover:text-slate-900">{t("terms")}</Link>
                 </span>
-                <span className="hidden md:block">EST. 2024 · Serving US · CA · UK · EU · UAE</span>
+                <span className="hidden md:block">{t("serving")}</span>
               </div>
             </div>
           </footer>
+          </LocaleProvider>
         </Providers>
       </body>
     </html>

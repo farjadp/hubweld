@@ -103,7 +103,7 @@ export default function AboutPage() {
             HubWeld changes that. We built a platform where project owners can post jobs in minutes and receive bids from verified professionals, while suppliers can list products and reach buyers actively searching for them — all in one place.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <Link href="/jobs" className="btn-primary">Browse Jobs <ArrowRight size={16} /></Link>
+            <Link href="/jobs" className="btn-primary">Browse Jobs <ArrowRight className="rtl:-scale-x-100" size={16} /></Link>
             <Link href="/shop" className="btn-secondary">View Shop</Link>
           </div>
         </div>
@@ -147,7 +147,7 @@ export default function AboutPage() {
         <span className="section-label"><Target size={14} /> Our Journey</span>
         <h2 className="mt-3 text-3xl font-black tracking-tight text-slate-900 mb-12">How we got here</h2>
         <div className="relative">
-          <div className="absolute left-[27px] top-0 bottom-0 w-px bg-slate-100" />
+          <div className="absolute start-[27px] top-0 bottom-0 w-px bg-slate-100" />
           <div className="space-y-8">
             {timeline.map(({ year, title, desc }) => (
               <div key={year + title} className="flex gap-6">
@@ -178,7 +178,7 @@ export default function AboutPage() {
                 <p className="mt-1 text-sm text-slate-500 leading-relaxed">{desc}</p>
               </div>
               <div className="mt-auto flex items-center gap-1 text-xs font-bold text-brand opacity-0 group-hover:opacity-100 transition-opacity">
-                Learn more <ArrowRight size={12} />
+                Learn more <ArrowRight className="rtl:-scale-x-100" size={12} />
               </div>
             </Link>
           ))}
@@ -191,7 +191,7 @@ export default function AboutPage() {
           <h2 className="text-3xl font-black text-slate-900 mb-3">Ready to join HubWeld?</h2>
           <p className="text-slate-600 mb-8 max-w-lg mx-auto">Whether you're a welder, a supplier, or a company with projects to complete — there's a place for you on HubWeld.</p>
           <div className="flex flex-wrap justify-center gap-3">
-            <Link href="/register?role=WELDER" className="btn-primary">Join as a Welder <ArrowRight size={16} /></Link>
+            <Link href="/register?role=WELDER" className="btn-primary">Join as a Welder <ArrowRight className="rtl:-scale-x-100" size={16} /></Link>
             <Link href="/register?role=SUPPLIER" className="btn-secondary">Join as a Supplier</Link>
             <Link href="/register?role=CUSTOMER" className="btn-secondary">Post a Job</Link>
           </div>

@@ -194,8 +194,8 @@ export default async function RequestPage({ params }: { params: { id: string } }
               <div className="-mx-6 overflow-x-auto px-6">
                 <table className="w-full min-w-[560px] border-collapse text-sm">
                   <thead>
-                    <tr className="border-b border-slate-200 text-left align-bottom">
-                      <th className="py-2 pr-3 font-semibold text-slate-500">Item</th>
+                    <tr className="border-b border-slate-200 text-start align-bottom">
+                      <th className="py-2 pe-3 font-semibold text-slate-500">Item</th>
                       {comparable.map((q) => (
                         <th key={q.id} className={`px-3 py-2 ${q.status === "ACCEPTED" ? "bg-green-600/5" : ""}`}>
                           <div className="font-bold text-slate-900">{q.label}</div>
@@ -211,7 +211,7 @@ export default async function RequestPage({ params }: { params: { id: string } }
                   <tbody>
                     {view.items.map((it) => (
                       <tr key={it.id} className="border-b border-slate-100 align-top">
-                        <td className="py-2 pr-3 text-slate-700">{it.quantity} × {it.description}</td>
+                        <td className="py-2 pe-3 text-slate-700">{it.quantity} × {it.description}</td>
                         {comparable.map((q) => {
                           const l = q.lines.find((x) => x.requestItemId === it.id);
                           return (
@@ -242,7 +242,7 @@ export default async function RequestPage({ params }: { params: { id: string } }
                         <>
                           {formatAmount(q.totalCents, asCurrency(q.currency))} {q.currency}
                           {q.currency !== "CAD" && <div className="text-xs font-normal text-slate-500">≈ {formatCents(q.totalCents, "CAD", asCurrency(q.currency))} CAD</div>}
-                          {cheapest === q.totalCents && <span className="ml-1 badge bg-green-600/15 text-green-700">Lowest</span>}
+                          {cheapest === q.totalCents && <span className="ms-1 badge bg-green-600/15 text-green-700">Lowest</span>}
                         </>
                       )}
                     />
@@ -360,7 +360,7 @@ export default async function RequestPage({ params }: { params: { id: string } }
         )}
         <div className="card text-sm text-slate-600">
           <h2 className="mb-2 font-bold text-slate-900">How it works</h2>
-          <ol className="list-decimal space-y-1 pl-4">
+          <ol className="list-decimal space-y-1 ps-4">
             <li>Verified suppliers send priced quotes until the closing date.</li>
             <li>{owner ? "You compare them" : "The buyer compares them"} side by side and accept{owner ? "" : "s"} one.</li>
             <li>That becomes an order. HubWeld invoices the buyer and pays the supplier once the goods arrive.</li>
@@ -381,7 +381,7 @@ function Row<Q extends { id: string; status: string }>({
 }) {
   return (
     <tr className="border-b border-slate-100 align-top">
-      <td className={`py-2 pr-3 ${strong ? "font-bold text-slate-900" : "text-slate-500"}`}>{label}</td>
+      <td className={`py-2 pe-3 ${strong ? "font-bold text-slate-900" : "text-slate-500"}`}>{label}</td>
       {quotes.map((q) => (
         <td key={q.id} className={`px-3 py-2 ${strong ? "font-mono font-bold" : ""} ${q.status === "ACCEPTED" ? "bg-green-600/5" : ""}`}>
           {value(q)}

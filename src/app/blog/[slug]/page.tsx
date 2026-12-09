@@ -252,7 +252,7 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
         {/* Back */}
         <div className="mt-10 pt-6 border-t border-slate-200">
           <Link href="/blog" className="inline-flex items-center gap-2 text-sm text-slate-500 hover:text-slate-900 transition-colors">
-            <ArrowLeft size={14} /> Back to Blog
+            <ArrowLeft className="rtl:-scale-x-100" size={14} /> Back to Blog
           </Link>
         </div>
       </div>

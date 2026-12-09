@@ -183,11 +183,11 @@ export default function BomWizard({
 
       <div className="overflow-x-auto rounded-sm border border-slate-200 bg-white">
         <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-left text-xs uppercase tracking-wider text-slate-500">
+          <thead className="bg-slate-50 text-start text-xs uppercase tracking-wider text-slate-500">
             <tr>
               <th className="px-3 py-2">Line</th>
               <th className="px-3 py-2">Part</th>
-              <th className="px-3 py-2 text-right">Qty</th>
+              <th className="px-3 py-2 text-end">Qty</th>
               <th className="px-3 py-2">On HubWeld</th>
               <th className="px-3 py-2">Do</th>
             </tr>
@@ -201,7 +201,7 @@ export default function BomWizard({
                   <div className="text-xs text-slate-500">{[l.brand, l.description].filter(Boolean).join(" · ")}</div>
                   {l.error && <div className="text-xs font-semibold text-amber-800">{l.error}</div>}
                 </td>
-                <td className="px-3 py-2 text-right font-mono">{l.quantity || "—"}</td>
+                <td className="px-3 py-2 text-end font-mono">{l.quantity || "—"}</td>
                 <td className="px-3 py-2">
                   {l.matches.length === 0 ? (
                     <span className="text-slate-400">{l.error ? "" : "No match"}</span>

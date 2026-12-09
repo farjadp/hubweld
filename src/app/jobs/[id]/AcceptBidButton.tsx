@@ -23,7 +23,7 @@ export default function AcceptBidButton({ jobId, bidId }: { jobId: string; bidId
   }
 
   return (
-    <div className="text-right">
+    <div className="text-end">
       <button onClick={accept} disabled={loading} className="btn-primary text-xs">
         {loading ? "…" : "Accept"}
       </button>

@@ -76,7 +76,7 @@ export default async function SupplierPayoutsPage() {
                     : PAYOUT_STATUS_HELP[p.status]}
                 </div>
               </div>
-              <div className="text-right text-sm">
+              <div className="text-end text-sm">
                 <div className="text-lg font-black">{formatCents(p.netCents)}</div>
                 <div className="text-xs text-slate-500">
                   {formatCents(p.grossCents)}

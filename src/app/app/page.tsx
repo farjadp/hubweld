@@ -210,8 +210,8 @@ export default function AppPage() {
           </p>
           <StoreBadges links={links} className="forge-rise-2 mt-9" />
           <div className="forge-rise-3 mt-6 flex flex-wrap gap-x-6 gap-y-2 font-mono text-xs uppercase tracking-wider text-slate-600">
-            <a href="#ios" className="inline-flex items-center gap-1.5 hover:text-brand-light">iPhone guide <ArrowRight size={12} /></a>
-            <a href="#android" className="inline-flex items-center gap-1.5 hover:text-brand-light">Android guide <ArrowRight size={12} /></a>
+            <a href="#ios" className="inline-flex items-center gap-1.5 hover:text-brand-light">iPhone guide <ArrowRight className="rtl:-scale-x-100" size={12} /></a>
+            <a href="#android" className="inline-flex items-center gap-1.5 hover:text-brand-light">Android guide <ArrowRight className="rtl:-scale-x-100" size={12} /></a>
             {links.apk ? (
               <a href={links.apk} className="inline-flex items-center gap-1.5 hover:text-brand-light"><Download size={12} /> Android APK</a>
             ) : null}

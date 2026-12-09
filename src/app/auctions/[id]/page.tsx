@@ -50,8 +50,8 @@ export default async function AuctionPage({ params }: { params: { id: string } }
           {a.description && <p className="whitespace-pre-line text-slate-700">{a.description}</p>}
           <div className="overflow-x-auto rounded-sm border border-slate-200 bg-white">
             <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-left text-xs uppercase tracking-wider text-slate-500">
-                <tr><th className="px-3 py-2">Item</th><th className="px-3 py-2">Condition</th><th className="px-3 py-2 text-right">Qty</th><th className="px-3 py-2 text-right">Seller estimate</th></tr>
+              <thead className="bg-slate-50 text-start text-xs uppercase tracking-wider text-slate-500">
+                <tr><th className="px-3 py-2">Item</th><th className="px-3 py-2">Condition</th><th className="px-3 py-2 text-end">Qty</th><th className="px-3 py-2 text-end">Seller estimate</th></tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {a.items.map((i) => (
@@ -61,8 +61,8 @@ export default async function AuctionPage({ params }: { params: { id: string } }
                       <div className="font-mono text-xs text-slate-500">{[i.manufacturer, i.partNumber, i.productionYear].filter(Boolean).join(" · ")}</div>
                     </td>
                     <td className="px-3 py-2 text-xs">{LOT_CONDITION_LABEL[i.condition] ?? i.condition}</td>
-                    <td className="px-3 py-2 text-right font-mono">{i.quantity}</td>
-                    <td className="px-3 py-2 text-right text-xs text-slate-500">{i.estMarketValueCents ? formatCents(i.estMarketValueCents) : "—"}</td>
+                    <td className="px-3 py-2 text-end font-mono">{i.quantity}</td>
+                    <td className="px-3 py-2 text-end text-xs text-slate-500">{i.estMarketValueCents ? formatCents(i.estMarketValueCents) : "—"}</td>
                   </tr>
                 ))}
               </tbody>

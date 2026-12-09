@@ -156,7 +156,7 @@ export default function IntegratorsPage() {
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
                 <Link href="/shop" className="btn-primary">
-                  Search Parts <ArrowRight size={18} />
+                  Search Parts <ArrowRight className="rtl:-scale-x-100" size={18} />
                 </Link>
                 <Link href="/register" className="btn-secondary">
                   Join the Network
@@ -215,7 +215,7 @@ export default function IntegratorsPage() {
                 href={cta.href}
                 className="mt-2 inline-flex w-fit items-center gap-2 text-sm font-bold text-brand transition-colors hover:text-brand-light"
               >
-                {cta.label} <ArrowRight size={15} />
+                {cta.label} <ArrowRight className="rtl:-scale-x-100" size={15} />
               </Link>
             </div>
           </section>
@@ -242,7 +242,7 @@ export default function IntegratorsPage() {
                 Search millions of welding parts from global suppliers — and never get stuck on a project again.
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-3">
-                <Link href="/register" className="btn-primary">Create Free Account <ArrowRight size={16} /></Link>
+                <Link href="/register" className="btn-primary">Create Free Account <ArrowRight className="rtl:-scale-x-100" size={16} /></Link>
                 <Link href="/shop" className="btn-secondary">Browse Parts</Link>
               </div>
             </div>
