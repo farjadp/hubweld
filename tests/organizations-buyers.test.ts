@@ -42,7 +42,7 @@ const as = (u: U | null) => {
 };
 const json = (method: string, body?: unknown) =>
   new Request("http://test/api", { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
-const ctx = (id: string) => ({ params: { id } });
+const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 const ship = { name: "Buyer Co", address: "1 Steel Rd", city: "Hamilton", region: "ON", country: "CA" };
 
 async function supplier(approved = true) {

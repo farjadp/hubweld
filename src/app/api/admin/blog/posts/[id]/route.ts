@@ -3,7 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin, forbidden } from "@/lib/admin-guard";
 import { postPatchInput, resolveTagSlugs } from "@/lib/blog";
 
-export async function GET(_: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(_: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   // Unguarded, this served any post by id, drafts included.
   if (!(await requireAdmin())) return forbidden();
   const post = await prisma.post.findUnique({
@@ -14,14 +15,15 @@ export async function GET(_: NextRequest, { params }: { params: { id: string } }
   return NextResponse.json(post);
 }
 
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   if (!(await requireAdmin())) return forbidden();
 
   // Only the fields in postPatchInput are writable. Spreading the request body
   // let a caller set views, authorId, createdAt — anything on the row.
   const parsed = postPatchInput.safeParse(await req.json());
   if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.errors[0]?.message ?? "Invalid input" }, { status: 400 });
+    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
   const { tagSlugs, ...d } = parsed.data;
 
@@ -57,7 +59,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   return NextResponse.json(post);
 }
 
-export async function DELETE(_: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(_: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   if (!(await requireAdmin())) return forbidden();
   const existing = await prisma.post.findUnique({ where: { id: params.id }, select: { id: true } });
   if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });

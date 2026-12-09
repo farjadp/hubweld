@@ -46,7 +46,7 @@ export async function PATCH(req: Request) {
   const me = await getCurrentUser();
   if (!me) return signInRequired();
   const parsed = patchInput.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return invalid(parsed.error.errors[0]?.message);
+  if (!parsed.success) return invalid(parsed.error.issues[0]?.message);
   try {
     await updateOrganization(await actingOrg(me), parsed.data);
   } catch (e) {

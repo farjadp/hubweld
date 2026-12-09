@@ -84,7 +84,7 @@ function SectionHead({ title, href, hrefLabel }: { title: string; href?: string;
 }
 
 export default async function HomePage() {
-  const currency = getDisplayCurrency();
+  const currency = await getDisplayCurrency();
   const appLinks = getAppLinks();
   const [latestProducts, latestJobs] = await Promise.all([
     prisma.product.findMany({

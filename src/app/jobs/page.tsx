@@ -10,7 +10,8 @@ const PAGE_SIZE = 25;
 export const metadata = { title: "Browse Welding Jobs" };
 export const dynamic = "force-dynamic";
 
-export default async function JobsPage({ searchParams }: { searchParams: { city?: string; cat?: string; page?: string } }) {
+export default async function JobsPage(props: { searchParams: Promise<{ city?: string; cat?: string; page?: string }> }) {
+  const searchParams = await props.searchParams;
   const city = searchParams.city?.trim() || "";
   const cat = searchParams.cat?.trim() || "";
 

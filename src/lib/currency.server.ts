@@ -7,7 +7,7 @@ import { BASE_CURRENCY, CURRENCY_COOKIE, isCurrency, type Currency } from "@/lib
  * client components can import the shared constants without pulling in
  * next/headers.
  */
-export function getDisplayCurrency(): Currency {
-  const v = cookies().get(CURRENCY_COOKIE)?.value;
+export async function getDisplayCurrency(): Promise<Currency> {
+  const v = (await cookies()).get(CURRENCY_COOKIE)?.value;
   return isCurrency(v) ? v : BASE_CURRENCY;
 }

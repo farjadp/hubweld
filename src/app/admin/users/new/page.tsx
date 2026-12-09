@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminNewUserPage() {
   const session = await getServerSession(authOptions);
-  const me = session?.user as any;
+  const me = session?.user;
   if (!me || me.role !== "ADMIN") redirect("/dashboard");
 
   return (

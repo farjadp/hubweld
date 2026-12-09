@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import bcrypt from "bcryptjs";
-import { prisma } from "@/lib/prisma";
 import { openMobileSession } from "@/lib/mobile-auth";
-import { checkLimit, recordHit, LIMITS, tooManyMessage } from "@/lib/rate-limit";
+import { verifyCredentials } from "@/lib/credentials";
+import { clientIp, tooManyMessage } from "@/lib/rate-limit";
 import type { AuthResponse, Role } from "@/lib/api-types";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +16,7 @@ const schema = z.object({
 
 /**
  * Mobile sign-in. Same credential rules as the web's NextAuth provider
- * (src/lib/auth.ts): unknown email, wrong password and banned account all get
+ * (src/lib/credentials.ts): unknown email, wrong password and banned account all get
  * the same answer, so the endpoint does not confirm which emails exist.
  */
 export async function POST(req: Request) {
@@ -25,23 +24,16 @@ export async function POST(req: Request) {
   if (!parsed.success) return NextResponse.json({ error: "Enter your email and password" }, { status: 400 });
   const { email, password, deviceName, platform } = parsed.data;
 
-  // Same key as the web sign-in (src/lib/auth.ts): one budget per email.
-  const limitKey = `login:${email.trim().toLowerCase()}`;
-  const limited = await checkLimit(limitKey, LIMITS.login);
-  if (!limited.ok) {
+  // Same rules and limits as the web sign-in: see src/lib/credentials.ts.
+  const result = await verifyCredentials(email, password, clientIp(req));
+  if (result.status === "limited") {
     return NextResponse.json(
-      { error: tooManyMessage(limited.retryAfterSec) },
-      { status: 429, headers: { "Retry-After": String(limited.retryAfterSec) } }
+      { error: tooManyMessage(result.retryAfterSec) },
+      { status: 429, headers: { "Retry-After": String(result.retryAfterSec) } }
     );
   }
-
-  const user = await prisma.user.findUnique({ where: { email } });
-  const expired = !!user?.accessExpiresAt && user.accessExpiresAt < new Date();
-  const ok = !!user && !user.banned && !expired && (await bcrypt.compare(password, user.passwordHash));
-  if (!user || !ok) {
-    await recordHit(limitKey, LIMITS.login);
-    return NextResponse.json({ error: "Incorrect email or password" }, { status: 401 });
-  }
+  if (result.status === "invalid") return NextResponse.json({ error: "Incorrect email or password" }, { status: 401 });
+  const { user } = result;
 
   const tokens = await openMobileSession(user.id, { deviceName, platform });
   const body: AuthResponse = {

@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export default async function CheckoutPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login?callbackUrl=/checkout");
-  const me = session.user as any;
+  const me = session.user;
   const cart = await getOrCreateCart(me.id);
   if (cart.items.length === 0) redirect("/cart");
 
@@ -46,7 +46,7 @@ export default async function CheckoutPage() {
   return (
     <div>
       <h1 className="mb-6 text-3xl font-black tracking-tight">Checkout</h1>
-      <CheckoutForm defaultName={me.name} items={items} />
+      <CheckoutForm defaultName={me.name ?? ""} items={items} />
     </div>
   );
 }

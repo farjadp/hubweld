@@ -126,7 +126,7 @@ export const itemInput = z.object({
   brand: z.string().trim().max(120).default(""),
   partNumber: z.string().trim().max(120).default(""),
   quantity: z.number().int().min(1).max(1_000_000),
-  conditions: conditionsCsv.default(["NEW"]),
+  conditions: conditionsCsv.prefault(["NEW"]),
 });
 
 export const requestInput = z.object({

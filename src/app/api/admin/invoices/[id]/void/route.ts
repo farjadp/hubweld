@@ -3,7 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin, forbidden } from "@/lib/admin-guard";
 
 /** Void an invoice issued in error. One with money against it stays: that is the audit trail. */
-export async function POST(_req: Request, { params }: { params: { id: string } }) {
+export async function POST(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await requireAdmin();
   if (!me) return forbidden();
   const invoice = await prisma.invoice.findUnique({ where: { id: params.id }, include: { _count: { select: { payments: true } } } });

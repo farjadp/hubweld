@@ -4,7 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { notifyUsers } from "@/lib/push";
 import { formatDollars } from "@/lib/money";
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   const { bidId } = await req.json();

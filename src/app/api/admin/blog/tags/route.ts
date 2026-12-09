@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
   if (!(await requireAdmin())) return forbidden();
   const parsed = tagInput.safeParse(await req.json());
   if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.errors[0]?.message ?? "Invalid input" }, { status: 400 });
+    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
   const { name, slug } = parsed.data;
   const tag = await prisma.postTag.upsert({ where: { slug }, update: { name }, create: { name, slug } });

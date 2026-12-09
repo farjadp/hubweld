@@ -12,11 +12,12 @@ const patchInput = z
   .refine((d) => d.role || d.scopes, "Nothing to change");
 
 /** PATCH — change a member's role or scopes (owners and admins; the last owner stays). */
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+export async function PATCH(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return signInRequired();
   const parsed = patchInput.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return invalid(parsed.error.errors[0]?.message);
+  if (!parsed.success) return invalid(parsed.error.issues[0]?.message);
   try {
     await updateMember(await actingOrg(me), params.id, parsed.data);
   } catch (e) {
@@ -26,7 +27,8 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
 }
 
 /** DELETE — remove a member, or leave when it is yourself. */
-export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return signInRequired();
   try {

@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function DashboardPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login?callbackUrl=/dashboard");
-  const me = session.user as any;
+  const me = session.user;
 
   if (me.role === "CUSTOMER") {
     const jobs = await prisma.job.findMany({ where: { customerId: me.id }, include: { _count: { select: { bids: true } } }, orderBy: { createdAt: "desc" } });

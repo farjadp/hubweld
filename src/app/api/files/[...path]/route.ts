@@ -7,7 +7,8 @@ export const dynamic = "force-dynamic";
 /** Documents are personal: a welder's CV is not public the way their photo is. */
 const DOCUMENT_TYPES = ["application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
 
-export async function GET(_req: NextRequest, { params }: { params: { path: string[] } }) {
+export async function GET(_req: NextRequest, props: { params: Promise<{ path: string[] }> }) {
+  const params = await props.params;
   const name = params.path.join("/");
   // Prevent path traversal
   if (name.includes("..") || name.includes("/")) {

@@ -31,7 +31,7 @@ export async function POST(req: Request) {
   const me = await getCurrentUser();
   if (!me) return signInRequired();
   const parsed = input.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return invalid(parsed.error.errors[0]?.message);
+  if (!parsed.success) return invalid(parsed.error.issues[0]?.message);
   const org = await actingOrg(me);
 
   const limited = await consume(`invite:${org.orgId}`, LIMITS.invite);

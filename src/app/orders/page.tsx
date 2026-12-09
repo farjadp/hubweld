@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function OrdersPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login?callbackUrl=/orders");
-  const me = session.user as any;
+  const me = session.user;
   const org = await actingOrg(me);
   const buyerOrgId = buyerOrgIdFor(org);
   // Orders belong to the company: every member with BUY sees all of them.

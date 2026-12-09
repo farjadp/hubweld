@@ -30,7 +30,7 @@ function DetailsForm({ me }: { me: Me }) {
   function submit() {
     setMsg(null);
     if (pw.next && pw.next !== pw.confirm) return setMsg({ tone: "error", text: "The two new passwords don't match." });
-    if (pw.next && pw.next.length < 8) return setMsg({ tone: "error", text: "New password must be at least 8 characters." });
+    if (pw.next && pw.next.length < 10) return setMsg({ tone: "error", text: "New password must be at least 10 characters." });
     save.mutate(
       {
         name: form.name.trim(),

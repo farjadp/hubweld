@@ -8,7 +8,8 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Team invitation", robots: { index: false } };
 
 /** Landing page for an emailed team invitation. */
-export default async function InvitePage({ params }: { params: { token: string } }) {
+export default async function InvitePage(props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   const invite = await previewInvitation(params.token);
   const session = await getServerSession(authOptions);
   const me = session?.user as { email: string } | undefined;

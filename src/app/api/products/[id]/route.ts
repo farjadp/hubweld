@@ -44,7 +44,8 @@ export const dynamic = "force-dynamic";
  * their supplier and to admins — the same rule as the /shop/p page, which 404s
  * anything not ACTIVE.
  */
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const p = await prisma.product.findFirst({
     where: { OR: [{ id: params.id }, { slug: params.id }] },
     include: { supplier: { include: { supplierProfile: true } }, category: true },
@@ -81,7 +82,8 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
   return NextResponse.json(body);
 }
 
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+export async function PATCH(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   const check = await ownerCheck(params.id, me);
@@ -101,7 +103,8 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   return NextResponse.json({ ok: true });
 }
 
-export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   const check = await ownerCheck(params.id, me);
