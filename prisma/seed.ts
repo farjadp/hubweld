@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { personalOrgId } from "./seed-org.mjs";
 
 const prisma = new PrismaClient();
 
@@ -184,7 +185,7 @@ async function main() {
       create: {
         slug: p.slug, name: p.name, brand: p.brand, priceCents: p.price, stock: p.stock,
         imageUrl: p.img, description: p.desc, categoryId: catIdBySlug[p.cat],
-        supplierId: p.supplierId, featured: p.featured ?? false,
+        supplierId: p.supplierId, organizationId: await personalOrgId(prisma, p.supplierId), featured: p.featured ?? false,
         sku: p.slug.toUpperCase(),
       },
     });

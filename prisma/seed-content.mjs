@@ -8,6 +8,7 @@
  * Run locally: node prisma/seed-content.mjs
  */
 import pkg from "@prisma/client";
+import { personalOrgId } from "./seed-org.mjs";
 const { PrismaClient } = pkg;
 
 const prisma = new PrismaClient();
@@ -436,6 +437,7 @@ async function main() {
         description: p.description, priceCents: p.priceCents, stock: p.stock,
         imageUrl: p.imageUrl, status: "ACTIVE", featured: p.featured,
         categoryId, supplierId: suppliers[i % suppliers.length].id,
+        organizationId: await personalOrgId(prisma, suppliers[i % suppliers.length].id),
       },
     });
     pCreated++;
