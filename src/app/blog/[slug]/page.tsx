@@ -39,7 +39,7 @@ const BOT_UA = /bot|crawl|spider|slurp|bingpreview|facebookexternalhit|whatsapp|
  * unfurlers are skipped, and a failed count must never break the article.
  */
 async function recordView(id: string): Promise<void> {
-  if (BOT_UA.test(headers().get("user-agent") ?? "")) return;
+  if (BOT_UA.test((await headers()).get("user-agent") ?? "")) return;
   try {
     await prisma.post.update({ where: { id }, data: { views: { increment: 1 } } });
   } catch {
@@ -47,7 +47,8 @@ async function recordView(id: string): Promise<void> {
   }
 }
 
-export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const post = await getPost(params.slug);
   if (!post) return {};
   // The root layout's title template already appends "| HubWeld"; older posts
@@ -78,7 +79,8 @@ function readingTime(body: string) {
   return Math.max(1, Math.round(words / 200));
 }
 
-export default async function BlogPostPage({ params }: { params: { slug: string } }) {
+export default async function BlogPostPage(props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   const post = await getPost(params.slug);
   if (!post) notFound();
 

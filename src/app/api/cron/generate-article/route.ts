@@ -1,36 +1,43 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import OpenAI from "openai";
+import { createHash, timingSafeEqual } from "crypto";
 
 export const dynamic = "force-dynamic"; // Ensure it's not cached
 export const maxDuration = 60; // Max duration for Vercel/Railway (if supported)
 
+/** Constant-time compare: hash both sides so timingSafeEqual sees equal lengths. */
+function secretMatches(provided: string | null | undefined, expected: string): boolean {
+  if (!provided) return false;
+  const a = createHash("sha256").update(provided, "utf8").digest();
+  const b = createHash("sha256").update(expected, "utf8").digest();
+  return timingSafeEqual(a, b);
+}
+
 /**
- * Authorise the caller.
+ * Authorise the caller: `Authorization: Bearer $CRON_SECRET` only.
  *
  * The secret used to travel as `?secret=`, which puts it in the access log of
- * every proxy on the way and in Railway's own request log. It now comes in a
- * header. The query form is still accepted so an already-deployed GitHub
- * Action keeps working through one release — remove it after the workflow
- * ships, and rotate CRON_SECRET, since the old value has been logged.
+ * every proxy on the way and in Railway's own request log. That form (and the
+ * unused `x-cron-secret` header) was removed in v0.2.0; a query-string secret
+ * now gets 401. Rotate CRON_SECRET after deploy, since the old value was logged.
  */
-function authorised(request: Request): boolean {
-  const expected = process.env.CRON_SECRET;
-  // An unset secret must never mean "open to everyone".
-  if (!expected) return false;
-
+function authorised(request: Request, expected: string): boolean {
   const header = request.headers.get("authorization") ?? "";
-  const bearer = header.toLowerCase().startsWith("bearer ") ? header.slice(7) : "";
-  if (bearer && bearer === expected) return true;
-  if (request.headers.get("x-cron-secret") === expected) return true;
-
-  // Deprecated: query-string fallback.
-  return new URL(request.url).searchParams.get("secret") === expected;
+  const bearer = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
+  return secretMatches(bearer, expected);
 }
 
 export async function GET(request: Request) {
   try {
-    if (!authorised(request)) {
+    // An unset secret must never mean "open to everyone" — and it is a
+    // deployment error, so say so (500) instead of pretending the caller is wrong.
+    const expected = process.env.CRON_SECRET;
+    if (!expected) {
+      console.error("[cron] CRON_SECRET is not configured");
+      return NextResponse.json({ error: "Server misconfigured" }, { status: 500 });
+    }
+    if (!authorised(request, expected)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -188,8 +195,9 @@ export async function GET(request: Request) {
       }
     });
 
-  } catch (error: any) {
-    console.error("Cron generation error:", error);
-    return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });
+  } catch (error: unknown) {
+    console.error("Cron generation error:", error instanceof Error ? error.message : error);
+    // Generic body: the GitHub Actions log prints it and may be public.
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }

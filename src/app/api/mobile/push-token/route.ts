@@ -16,7 +16,7 @@ export async function PUT(req: Request) {
   if (!me?.mobileSessionId) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.errors[0]?.message ?? "Invalid input" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   const { token } = parsed.data;
 
   await prisma.$transaction([

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/current-user";
+import { actingOrg, sellProblem } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import { orderReference } from "@/lib/api-dto";
 import type { SupplierOrderLine } from "@/lib/api-types";
@@ -13,10 +14,12 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
-  if (me.role !== "SUPPLIER" && me.role !== "ADMIN") return NextResponse.json({ error: "Suppliers only" }, { status: 403 });
+  const org = await actingOrg(me);
+  const denied = sellProblem(org);
+  if (denied && me.role !== "ADMIN") return denied;
 
   const items = await prisma.orderItem.findMany({
-    where: { supplierId: me.id },
+    where: { supplierOrgId: org.orgId },
     include: { order: { include: { buyer: { select: { name: true } } } } },
     orderBy: { order: { createdAt: "desc" } },
   });

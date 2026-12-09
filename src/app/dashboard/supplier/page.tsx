@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { actingOrg, canSell } from "@/lib/org";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { formatCents } from "@/lib/money";
@@ -10,21 +11,22 @@ export const dynamic = "force-dynamic";
 export default async function SupplierDashboardPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login?callbackUrl=/dashboard/supplier");
-  const me = session.user as any;
-  if (me.role !== "SUPPLIER" && me.role !== "ADMIN") redirect("/dashboard");
+  const me = session.user;
+  const org = await actingOrg(me);
+  if (!canSell(org) && me.role !== "ADMIN") redirect("/dashboard");
 
   const [profile, productCount, activeCount, recentItems, allPaidItems] = await Promise.all([
-    prisma.supplierProfile.findUnique({ where: { userId: me.id } }),
-    prisma.product.count({ where: { supplierId: me.id } }),
-    prisma.product.count({ where: { supplierId: me.id, status: "ACTIVE" } }),
+    prisma.supplierProfile.findFirst({ where: { organizationId: org.orgId } }),
+    prisma.product.count({ where: { organizationId: org.orgId } }),
+    prisma.product.count({ where: { organizationId: org.orgId, status: "ACTIVE" } }),
     prisma.orderItem.findMany({
-      where: { supplierId: me.id },
+      where: { supplierOrgId: org.orgId },
       include: { order: true },
       orderBy: { order: { createdAt: "desc" } },
       take: 5,
     }),
     prisma.orderItem.findMany({
-      where: { supplierId: me.id, order: { status: { in: ["PAID", "SHIPPED", "COMPLETED"] } } },
+      where: { supplierOrgId: org.orgId, order: { status: { in: ["PAID", "SHIPPED", "COMPLETED"] } } },
       select: { priceCents: true, quantity: true },
     }),
   ]);
@@ -35,11 +37,12 @@ export default async function SupplierDashboardPage() {
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-black tracking-tight">{profile?.businessName || me.name}</h1>
-          <p className="text-slate-600">Supplier dashboard {profile?.approved ? <span className="badge ml-2 border border-emerald-600/30 bg-emerald-600/10 text-emerald-700">Verified</span> : <span className="badge ml-2 bg-slate-100">Pending verification</span>}</p>
+          <h1 className="text-3xl font-black tracking-tight">{profile?.businessName || org.name}</h1>
+          <p className="text-slate-600">Supplier dashboard {org.supplierApproved ? <span className="badge ml-2 border border-emerald-600/30 bg-emerald-600/10 text-emerald-700">Verified</span> : <span className="badge ml-2 bg-slate-100">Pending verification</span>}</p>
         </div>
         <div className="flex gap-2">
-          <Link href="/dashboard/supplier/payouts" className="btn-secondary text-sm">Payouts</Link>
+          <Link href="/dashboard/team" className="btn-secondary text-sm">Team</Link>
+          {(org.scopes.has("FINANCE") || me.role === "ADMIN") && <Link href="/dashboard/supplier/payouts" className="btn-secondary text-sm">Payouts</Link>}
           <Link href="/dashboard/supplier/products" className="btn-secondary text-sm">My products</Link>
           <Link href="/dashboard/supplier/products/new" className="btn-primary text-sm">+ New product</Link>
         </div>

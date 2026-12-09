@@ -3,13 +3,14 @@ import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { getOrCreateCart } from "@/lib/cart";
 import CheckoutForm from "./CheckoutForm";
+import { actingOrg, AWAITING_BUYER_APPROVAL, hasScope } from "@/lib/org";
 
 export const dynamic = "force-dynamic";
 
 export default async function CheckoutPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login?callbackUrl=/checkout");
-  const me = session.user as any;
+  const me = session.user;
   const cart = await getOrCreateCart(me.id);
   if (cart.items.length === 0) redirect("/cart");
 
@@ -21,10 +22,31 @@ export default async function CheckoutPage() {
   // The order summary lives inside the form now: sales tax depends on the
   // destination province, so the total has to be recomputed as it is typed.
   // A server-rendered aside could only ever show a pre-address guess.
+  // Buying needs the Buy permission in the acting company and, for companies
+  // that joined after approval began, HubWeld's approval. The API enforces it;
+  // this says why before the buyer fills in an address.
+  const org = await actingOrg(me);
+  const blocked =
+    me.role === "ADMIN"
+      ? null
+      : !hasScope(org, "BUY")
+        ? `Your role in ${org.name} does not include buying. Ask an owner or admin for the Buy permission.`
+        : !org.buyerApproved
+          ? AWAITING_BUYER_APPROVAL
+          : null;
+  if (blocked) {
+    return (
+      <div>
+        <h1 className="mb-6 text-3xl font-black tracking-tight">Checkout</h1>
+        <p role="status" className="rounded border border-amber-300 bg-amber-50 px-4 py-3 text-amber-900">{blocked}</p>
+      </div>
+    );
+  }
+
   return (
     <div>
       <h1 className="mb-6 text-3xl font-black tracking-tight">Checkout</h1>
-      <CheckoutForm defaultName={me.name} items={items} />
+      <CheckoutForm defaultName={me.name ?? ""} items={items} />
     </div>
   );
 }

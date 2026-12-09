@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/current-user";
+import { actingOrg, buyerOrgIdFor } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import { isBlockedBetween } from "@/lib/blocks";
 import { notifyUsers } from "@/lib/push";
@@ -13,6 +14,7 @@ import {
   requestForViewer,
   requestInclude,
   requestInput,
+  viewerFor,
 } from "@/lib/requests";
 
 export const dynamic = "force-dynamic";
@@ -20,14 +22,16 @@ export const dynamic = "force-dynamic";
 const NOT_FOUND = () => NextResponse.json({ error: "Request not found" }, { status: 404 });
 
 /** GET — one request, shaped for the caller by requestForViewer. */
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   const r = await prisma.request.findUnique({ where: { id: params.id }, include: requestInclude });
   if (!r) return NOT_FOUND();
   const blocked = me.id !== r.buyerId && (await isBlockedBetween(me.id, r.buyerId));
   const counts = await completedOrderCounts(prisma, r.quotes.map((q) => q.supplierId));
-  const view = requestForViewer(r, me, { blocked, completedOrders: counts });
+  const org = await actingOrg(me);
+  const view = requestForViewer(r, viewerFor(me, org), { blocked, completedOrders: counts });
   return view ? NextResponse.json(view) : NOT_FOUND();
 }
 
@@ -37,14 +41,15 @@ const extendInput = z.object({ extendDays: z.number().int().min(1).max(MAX_EXTEN
  * PATCH — edit the request (only before anyone has quoted), or push the
  * closing time back once, by up to MAX_EXTENSION_DAYS: `{ extendDays }`.
  */
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+export async function PATCH(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   const r = await prisma.request.findUnique({
     where: { id: params.id },
     include: { _count: { select: { quotes: { where: { status: { not: "WITHDRAWN" } } } } } },
   });
-  if (!r || r.buyerId !== me.id) return NOT_FOUND();
+  if (!r || !r.buyerOrgId || r.buyerOrgId !== buyerOrgIdFor(await actingOrg(me))) return NOT_FOUND();
   const body = await req.json().catch(() => null);
 
   const ext = extendInput.safeParse(body);
@@ -70,7 +75,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     );
   }
   const parsed = requestInput.safeParse(body);
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.errors[0]?.message ?? "Invalid input" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   const d = parsed.data;
   const problem = closingTimeProblem(d.closesAt);
   if (problem) return NextResponse.json({ error: problem }, { status: 400 });

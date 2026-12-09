@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { actingOrg, buyerOrgIdFor, canSell } from "@/lib/org";
 import { formatCents } from "@/lib/money";
 import { canPostRequest, effectiveStatus } from "@/lib/requests";
 import { closesIn, QUOTE_STATUS_LABEL, STATUS_LABEL, STATUS_STYLE } from "@/app/requests/format";
@@ -15,17 +16,22 @@ export default async function MyRequestsPage() {
   const me = session?.user as { id: string; role: string } | undefined;
   if (!me) redirect("/login?callbackUrl=/dashboard/requests");
   const now = new Date();
+  const org = await actingOrg(me);
+  const seller = canSell(org);
+  const buyerOrgId = buyerOrgIdFor(org);
 
   const [requests, quotes] = await Promise.all([
-    prisma.request.findMany({
-      where: { buyerId: me.id },
-      orderBy: { createdAt: "desc" },
-      take: 100,
-      include: { _count: { select: { items: true, quotes: { where: { status: { not: "WITHDRAWN" } } } } } },
-    }),
-    me.role === "SUPPLIER"
+    buyerOrgId
+      ? prisma.request.findMany({
+          where: { buyerOrgId },
+          orderBy: { createdAt: "desc" },
+          take: 100,
+          include: { _count: { select: { items: true, quotes: { where: { status: { not: "WITHDRAWN" } } } } } },
+        })
+      : Promise.resolve([]),
+    seller
       ? prisma.quote.findMany({
-          where: { supplierId: me.id },
+          where: { supplierOrgId: org.orgId },
           orderBy: { updatedAt: "desc" },
           take: 100,
           include: { request: { select: { id: true, title: true, status: true, closesAt: true, shipCity: true } } },
@@ -38,14 +44,14 @@ export default async function MyRequestsPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-3xl font-black tracking-tight">Requests &amp; quotes</h1>
         <div className="flex gap-2">
-          {me.role === "SUPPLIER" && <Link href="/requests" className="btn-secondary text-sm">Open requests</Link>}
-          {canPostRequest(me.role) && <Link href="/requests/new" className="btn-primary text-sm">Post a request</Link>}
+          {seller && <Link href="/requests" className="btn-secondary text-sm">Open requests</Link>}
+          {canPostRequest(me.role) && buyerOrgId && <Link href="/requests/new" className="btn-primary text-sm">Post a request</Link>}
         </div>
       </div>
 
-      {me.role === "SUPPLIER" && (
+      {seller && (
         <section className="mt-8">
-          <h2 className="mb-3 font-bold">Quotes you sent</h2>
+          <h2 className="mb-3 font-bold">Quotes your company sent</h2>
           {quotes.length === 0 ? (
             <div className="card text-sm text-slate-500">
               No quotes yet. <Link href="/requests" className="font-semibold text-brand hover:underline">Browse open requests</Link>.

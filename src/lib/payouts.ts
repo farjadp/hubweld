@@ -62,11 +62,15 @@ export async function createPayouts(
   orderId: string,
   freightBySupplier: Record<string, number> = {}
 ): Promise<void> {
-  const items = await tx.orderItem.findMany({ where: { orderId }, select: { supplierId: true } });
-  for (const supplierId of new Set(items.map((i) => i.supplierId))) {
+  // One row per supplier user, carrying its organization (FINANCE members of
+  // the organization see it). Grouping moves to the organization in migration B
+  // (docs/specs/organizations.md §3).
+  const items = await tx.orderItem.findMany({ where: { orderId }, select: { supplierId: true, supplierOrgId: true } });
+  const orgOf = new Map(items.map((i) => [i.supplierId, i.supplierOrgId]));
+  for (const [supplierId, supplierOrgId] of orgOf) {
     const freightCents = freightBySupplier[supplierId] ?? 0;
     await tx.supplierPayout.create({
-      data: { orderId, supplierId, freightCents, goodsCents: 0, grossCents: freightCents, netCents: freightCents },
+      data: { orderId, supplierId, supplierOrgId, freightCents, goodsCents: 0, grossCents: freightCents, netCents: freightCents },
     });
   }
   await syncPayouts(tx, orderId);

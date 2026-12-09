@@ -12,9 +12,10 @@ import { formatBps } from "@/lib/commission";
 export const dynamic = "force-dynamic";
 
 /** One order for ops: what was bought, where it ships, and the money trail. */
-export default async function AdminOrderPage({ params }: { params: { id: string } }) {
+export default async function AdminOrderPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const session = await getServerSession(authOptions);
-  const me = session?.user as any;
+  const me = session?.user;
   if (!me) redirect(`/login?callbackUrl=/admin/orders/${params.id}`);
   if (me.role !== "ADMIN") redirect("/dashboard");
 

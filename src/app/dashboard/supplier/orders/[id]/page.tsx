@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { actingOrg, canSell, ownedBy } from "@/lib/org";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { formatCents } from "@/lib/money";
@@ -8,18 +9,20 @@ import FulfillButton from "./FulfillButton";
 
 export const dynamic = "force-dynamic";
 
-export default async function SupplierOrderDetailPage({ params }: { params: { id: string } }) {
+export default async function SupplierOrderDetailPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login");
-  const me = session.user as any;
-  if (me.role !== "SUPPLIER" && me.role !== "ADMIN") redirect("/dashboard");
+  const me = session.user;
+  const org = await actingOrg(me);
+  if (!canSell(org) && me.role !== "ADMIN") redirect("/dashboard");
 
   const order = await prisma.order.findUnique({
     where: { id: params.id },
     include: { buyer: true, items: true },
   });
   if (!order) notFound();
-  const myItems = order.items.filter((i) => i.supplierId === me.id || me.role === "ADMIN");
+  const myItems = order.items.filter((i) => ownedBy(org, i.supplierOrgId) || me.role === "ADMIN");
   if (myItems.length === 0) redirect("/dashboard/supplier/orders");
 
   return (

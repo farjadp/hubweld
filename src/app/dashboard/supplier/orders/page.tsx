@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { actingOrg, canSell } from "@/lib/org";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { formatCents } from "@/lib/money";
@@ -10,11 +11,12 @@ export const dynamic = "force-dynamic";
 export default async function SupplierOrdersPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login?callbackUrl=/dashboard/supplier/orders");
-  const me = session.user as any;
-  if (me.role !== "SUPPLIER" && me.role !== "ADMIN") redirect("/dashboard");
+  const me = session.user;
+  const org = await actingOrg(me);
+  if (!canSell(org) && me.role !== "ADMIN") redirect("/dashboard");
 
   const items = await prisma.orderItem.findMany({
-    where: { supplierId: me.id },
+    where: { supplierOrgId: org.orgId },
     include: { order: { include: { buyer: true } } },
     orderBy: { order: { createdAt: "desc" } },
   });

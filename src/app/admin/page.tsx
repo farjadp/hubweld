@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminPage() {
   const session = await getServerSession(authOptions);
-  const me = session?.user as any;
+  const me = session?.user;
   if (!me) redirect("/login?callbackUrl=/admin");
   if (me.role !== "ADMIN") redirect("/dashboard");
 
@@ -21,6 +21,9 @@ export default async function AdminPage() {
     prisma.order.count(),
     prisma.supplierProfile.count({ where: { approved: false } }),
   ]);
+  const pendingOrgs = await prisma.organization.count({
+    where: { refusedAt: null, OR: [{ buyerApprovedAt: null }, { isSupplier: true, supplierApprovedAt: null }] },
+  });
 
   return (
     <div>
@@ -29,6 +32,13 @@ export default async function AdminPage() {
         <p className="mt-1 text-sm text-slate-500">Platform health and quick actions.</p>
       </div>
 
+      {pendingOrgs > 0 && (
+        <Link href="/admin/organizations" className="mb-3 flex items-center gap-3 rounded-xl border border-red-600/30 bg-red-600/10 px-5 py-3 text-sm font-semibold text-brand hover:bg-red-600/15 transition-colors">
+          <AlertCircle size={16} />
+          {pendingOrgs} compan{pendingOrgs > 1 ? "ies" : "y"} waiting for approval
+          <ArrowRight size={14} className="ml-auto" />
+        </Link>
+      )}
       {pendingSuppliers > 0 && (
         <Link href="/admin/suppliers" className="mb-6 flex items-center gap-3 rounded-xl border border-red-600/30 bg-red-600/10 px-5 py-3 text-sm font-semibold text-brand hover:bg-red-600/15 transition-colors">
           <AlertCircle size={16} />

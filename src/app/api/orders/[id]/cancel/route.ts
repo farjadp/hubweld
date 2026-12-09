@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/current-user";
+import { buyerRecipients, buysFor } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import { notifyUsers } from "@/lib/push";
 import { orderReference } from "@/lib/api-dto";
@@ -17,7 +18,8 @@ import { syncPayouts } from "@/lib/payouts";
  * A buyer may cancel while nothing has shipped. An admin may cancel anything
  * that is not already COMPLETED.
  */
-export async function POST(_req: Request, { params }: { params: { id: string } }) {
+export async function POST(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
 
@@ -25,11 +27,10 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
     where: { id: params.id },
     include: { items: true },
   });
-  if (!order) return NextResponse.json({ error: "Order not found" }, { status: 404 });
-
   const isAdmin = me.role === "ADMIN";
-  const isBuyer = order.buyerId === me.id;
-  if (!isBuyer && !isAdmin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const isBuyer = !!order && (await buysFor(me, order.buyerOrgId));
+  // 404 rather than 403 for someone else's order: no confirming it exists.
+  if (!order || (!isBuyer && !isAdmin)) return NextResponse.json({ error: "Order not found" }, { status: 404 });
 
   if (order.status === "CANCELLED") {
     return NextResponse.json({ error: "This order is already cancelled" }, { status: 400 });
@@ -66,7 +67,7 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
     { title: `Order ${ref} cancelled`, body: "Do not ship it. The stock has been returned.", data: { type: "supplier-order", orderId: order.id } }
   );
   if (!isBuyer) {
-    notifyUsers(order.buyerId, { title: `Order ${ref} cancelled`, body: "HubWeld cancelled this order.", data: { type: "order", orderId: order.id } });
+    notifyUsers(await buyerRecipients(order.buyerOrgId, order.buyerId), { title: `Order ${ref} cancelled`, body: "HubWeld cancelled this order.", data: { type: "order", orderId: order.id } });
   }
 
   return NextResponse.json({ ok: true });

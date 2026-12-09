@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/current-user";
+import { actingOrg, buyerOrgIdFor, buyProblem, canSell, scopeMissing } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import { contains } from "@/lib/search";
 import { hiddenUserIds } from "@/lib/blocks";
@@ -29,17 +30,22 @@ export async function GET(req: Request) {
   const cursor = url.searchParams.get("cursor");
   const now = new Date();
 
-  if (!mine && me.role !== "SUPPLIER" && me.role !== "ADMIN") {
+  const org = await actingOrg(me);
+  if (!mine && !canSell(org) && me.role !== "ADMIN") {
     return NextResponse.json({ error: "The Request Board is for suppliers. Your own requests are under ?mine=1." }, { status: 403 });
   }
 
+  const buyerOrgId = buyerOrgIdFor(org);
+  if (mine && !buyerOrgId) return scopeMissing("BUY");
+
   const hidden = mine ? [] : await hiddenUserIds(me.id);
   const where = mine
-    ? { buyerId: me.id }
+    ? { buyerOrgId: buyerOrgId! }
     : {
         status: "OPEN",
         closesAt: closingSoon ? { gt: now, lte: new Date(now.getTime() + 48 * 3_600_000) } : { gt: now },
         buyerId: { notIn: [me.id, ...hidden] },
+        NOT: { buyerOrgId: org.orgId },
         ...(region ? { shipRegion: contains(region) } : {}),
         ...(q
           ? {
@@ -58,7 +64,7 @@ export async function GET(req: Request) {
     ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     include: {
       _count: { select: { items: true } },
-      quotes: { where: { status: { not: "WITHDRAWN" } }, select: { supplierId: true, status: true } },
+      quotes: { where: { status: { not: "WITHDRAWN" } }, select: { supplierId: true, supplierOrgId: true, status: true } },
     },
   });
 
@@ -74,7 +80,7 @@ export async function GET(req: Request) {
       status: effectiveStatus(r, now),
       // Suppliers see whether they quoted, not how many others did.
       quoteCount: mine ? r.quotes.length : undefined,
-      quotedByMe: r.quotes.some((x) => x.supplierId === me.id),
+      quotedByMe: r.quotes.some((x) => x.supplierOrgId === org.orgId),
     })),
     nextCursor: rows.length > PAGE ? page[page.length - 1].id : null,
   });
@@ -86,9 +92,13 @@ export async function POST(req: Request) {
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   if (!canPostRequest(me.role)) return NextResponse.json({ error: "Welders cannot post part requests." }, { status: 403 });
 
+  const buyerOrg = await actingOrg(me);
+  const denied = buyProblem(buyerOrg);
+  if (denied) return denied;
+
   const parsed = requestInput.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.errors[0]?.message ?? "Invalid input" }, { status: 400 });
+    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
   const d = parsed.data;
   const problem = closingTimeProblem(d.closesAt);
@@ -100,6 +110,7 @@ export async function POST(req: Request) {
   const created = await prisma.request.create({
     data: {
       buyerId: me.id,
+      buyerOrgId: buyerOrg.orgId,
       title: d.title,
       description: d.description,
       neededBy: d.neededBy ?? null,

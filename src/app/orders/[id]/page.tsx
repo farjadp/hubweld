@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { buysFor } from "@/lib/org";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { formatCents } from "@/lib/money";
@@ -10,10 +11,11 @@ import { PAYMENT_METHOD_LABEL, type PaymentMethod } from "@/lib/invoices";
 
 export const dynamic = "force-dynamic";
 
-export default async function OrderDetailPage({ params, searchParams }: { params: { id: string }; searchParams: { success?: string } }) {
+export default async function OrderDetailPage(props: { params: Promise<{ id: string }>; searchParams: Promise<{ success?: string }> }) {
+  const [params, searchParams] = await Promise.all([props.params, props.searchParams]);
   const session = await getServerSession(authOptions);
   if (!session) redirect(`/login?callbackUrl=/orders/${params.id}`);
-  const me = session.user as any;
+  const me = session.user;
   const order = await prisma.order.findUnique({
     where: { id: params.id },
     include: {
@@ -22,7 +24,8 @@ export default async function OrderDetailPage({ params, searchParams }: { params
     },
   });
   if (!order) notFound();
-  if (order.buyerId !== me.id && me.role !== "ADMIN") redirect("/orders");
+  const isBuyer = await buysFor(me, order.buyerOrgId);
+  if (!isBuyer && me.role !== "ADMIN") redirect("/orders");
   const invoice = order.invoices[0];
   const paidCents = invoice?.payments.reduce((a, p) => a + p.amountCents, 0) ?? 0;
 
@@ -109,7 +112,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
           </div>
 
           {/* Closes the loop: suppliers ship, the buyer confirms, the order ends. */}
-          {order.buyerId === me.id && order.status !== "COMPLETED" && order.status !== "CANCELLED" && (
+          {isBuyer && order.status !== "COMPLETED" && order.status !== "CANCELLED" && (
             <div className="mt-5 border-t border-slate-200 pt-4">
               {order.items.every((i) => i.status !== "PENDING") ? (
                 <ConfirmReceiptButton orderId={order.id} />
@@ -122,7 +125,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
           )}
           {/* Nothing is charged until we call, so a buyer may walk away while
               the order is still PENDING. Cancelling releases the stock. */}
-          {(order.buyerId === me.id || me.role === "ADMIN") &&
+          {(isBuyer || me.role === "ADMIN") &&
             order.status !== "COMPLETED" &&
             order.status !== "CANCELLED" &&
             (me.role === "ADMIN" || order.status === "PENDING") && (

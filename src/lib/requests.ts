@@ -80,15 +80,35 @@ export function canEdit(r: { status: string; closesAt: Date }, quoteCount: numbe
 
 // ─── Who may do what ────────────────────────────────────────────────────
 
-export type Viewer = { id: string; role: string } | null;
+/**
+ * Who is looking. `sellerOrgId` is the acting organization when it may sell
+ * (a supplier organization and a member with SELL), else null: quotes belong
+ * to the organization, so every seller on the team sees and revises the same one.
+ * `buyerOrgId` is the acting organization when the member holds BUY: requests
+ * belong to the buying organization, so its buyers share them.
+ */
+export type Viewer = { id: string; role: string; sellerOrgId: string | null; buyerOrgId: string | null } | null;
+
+/** The viewer for a signed-in user acting for an organization. */
+export function viewerFor(
+  me: { id: string; role: string },
+  org: { orgId: string; isSupplier: boolean; scopes: Set<string> }
+): NonNullable<Viewer> {
+  return {
+    id: me.id,
+    role: me.role,
+    sellerOrgId: org.isSupplier && org.scopes.has("SELL") ? org.orgId : null,
+    buyerOrgId: org.scopes.has("BUY") ? org.orgId : null,
+  };
+}
 
 export function canPostRequest(role: string): boolean {
   return role === "CUSTOMER" || role === "SUPPLIER" || role === "ADMIN";
 }
 
 /** Approval is enforced here, not just shown as a badge. */
-export function supplierMayQuote(user: { role: string; supplierProfile: { approved: boolean } | null }): boolean {
-  return user.role === "SUPPLIER" && !!user.supplierProfile?.approved;
+export function supplierMayQuote(org: { isSupplier: boolean; supplierApproved: boolean; scopes: Set<string> }): boolean {
+  return org.isSupplier && org.supplierApproved && org.scopes.has("SELL");
 }
 
 // ─── Input ──────────────────────────────────────────────────────────────
@@ -106,7 +126,7 @@ export const itemInput = z.object({
   brand: z.string().trim().max(120).default(""),
   partNumber: z.string().trim().max(120).default(""),
   quantity: z.number().int().min(1).max(1_000_000),
-  conditions: conditionsCsv.default(["NEW"]),
+  conditions: conditionsCsv.prefault(["NEW"]),
 });
 
 export const requestInput = z.object({
@@ -220,6 +240,7 @@ export class RequestError extends Error {
 export type AwardResult = {
   orderId: string;
   supplierId: string;
+  supplierOrgId: string | null;
   losers: string[];
   title: string;
 };
@@ -235,12 +256,13 @@ export type AwardResult = {
  */
 export async function awardQuote(
   tx: Tx,
-  args: { requestId: string; actor: { id: string; role: string }; input: AwardInput; now?: Date }
+  args: { requestId: string; actor: { id: string; role: string; buyerOrgId: string | null }; input: AwardInput; now?: Date }
 ): Promise<AwardResult> {
   const now = args.now ?? new Date();
   const { input } = args;
-  const request = await tx.request.findUnique({ where: { id: args.requestId }, select: { id: true, buyerId: true, title: true, status: true, closesAt: true } });
-  if (!request || (request.buyerId !== args.actor.id && args.actor.role !== "ADMIN")) throw new RequestError(404, "Request not found");
+  const request = await tx.request.findUnique({ where: { id: args.requestId }, select: { id: true, buyerId: true, buyerOrgId: true, title: true, status: true, closesAt: true } });
+  const owns = !!args.actor.buyerOrgId && request?.buyerOrgId === args.actor.buyerOrgId;
+  if (!request || (!owns && args.actor.role !== "ADMIN")) throw new RequestError(404, "Request not found");
   if (!canAward(request, now)) throw new RequestError(409, "This request can no longer be awarded.");
 
   const { count } = await tx.request.updateMany({
@@ -265,6 +287,7 @@ export async function awardQuote(
   const order = await tx.order.create({
     data: {
       buyerId: request.buyerId,
+      buyerOrgId: request.buyerOrgId,
       status: "PENDING",
       source: "REQUEST",
       sourceId: request.id,
@@ -288,6 +311,7 @@ export async function awardQuote(
       items: {
         create: quote.lines.map((l) => ({
           supplierId: quote.supplierId,
+          supplierOrgId: quote.supplierOrgId,
           productId: l.productId ?? null,
           nameSnapshot: lineName(l),
           priceCents: l.unitPriceCents,
@@ -309,7 +333,7 @@ export async function awardQuote(
   await tx.quote.updateMany({ where: { requestId: request.id, status: "SUBMITTED", NOT: { id: quote.id } }, data: { status: "REJECTED" } });
   await tx.request.update({ where: { id: request.id }, data: { orderId: order.id } });
 
-  return { orderId: order.id, supplierId: quote.supplierId, losers: losers.map((l) => l.supplierId), title: request.title };
+  return { orderId: order.id, supplierId: quote.supplierId, supplierOrgId: quote.supplierOrgId, losers: losers.map((l) => l.supplierId), title: request.title };
 }
 
 function lineName(l: { brand: string; partNumber: string; isSubstitute: boolean; requestItem: { description: string } }): string {
@@ -416,10 +440,11 @@ export function requestForViewer(
   if (!viewer) return null;
   const now = opts.now ?? new Date();
   const status = effectiveStatus(r, now);
-  const isBuyer = viewer.id === r.buyerId;
+  const isBuyer = !!viewer.buyerOrgId && r.buyerOrgId === viewer.buyerOrgId;
   const isAdmin = viewer.role === "ADMIN";
-  const myQuote = r.quotes.find((q) => q.supplierId === viewer.id) ?? null;
-  const isSupplier = viewer.role === "SUPPLIER" && !isBuyer;
+  const mine = (q: { supplierOrgId: string | null }) => !!viewer.sellerOrgId && q.supplierOrgId === viewer.sellerOrgId;
+  const myQuote = r.quotes.find(mine) ?? null;
+  const isSupplier = !!viewer.sellerOrgId && !isBuyer;
 
   if (!isBuyer && !isAdmin) {
     if (!isSupplier || opts.blocked) return null;
@@ -432,7 +457,7 @@ export function requestForViewer(
 
   const quotes: QuoteView[] = visible.map((q) => {
     const index = live.findIndex((x) => x.id === q.id);
-    const reveal = isAdmin || !ANONYMISE_SUPPLIERS || q.id === awardedId || q.supplierId === viewer.id;
+    const reveal = isAdmin || !ANONYMISE_SUPPLIERS || q.id === awardedId || mine(q);
     const name = q.supplier.supplierProfile?.businessName || q.supplier.name;
     return {
       id: q.id,

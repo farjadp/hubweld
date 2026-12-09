@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { PASSWORD_MAX, PASSWORD_MIN } from "@/lib/password-policy";
 import bcrypt from "bcryptjs";
 import { randomBytes } from "crypto";
 import { getCurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
 import { deleteUpload } from "@/lib/uploads";
+import { closeOrganizationsOf, deletionProblem } from "@/lib/org-team";
 import { parseGallery } from "@/lib/api-dto";
 import { notifyBidsClosed } from "@/lib/jobs";
 
@@ -24,7 +26,7 @@ const schema = z
     description: z.string().max(2000).optional(),
     website: z.string().max(300).optional(),
     currentPassword: z.string().optional(),
-    newPassword: z.string().min(8, "New password must be at least 8 characters").optional(),
+    newPassword: z.string().min(PASSWORD_MIN, `New password must be at least ${PASSWORD_MIN} characters`).max(PASSWORD_MAX).optional(),
   })
   .refine((d) => !d.newPassword || !!d.currentPassword, {
     message: "Enter your current password to set a new one",
@@ -37,7 +39,7 @@ export async function PATCH(req: Request) {
 
   const parsed = schema.safeParse(await req.json());
   if (!parsed.success) {
-    const first = parsed.error.errors[0];
+    const first = parsed.error.issues[0];
     return NextResponse.json({ error: first?.message ?? "Invalid input" }, { status: 400 });
   }
   const d = parsed.data;
@@ -105,13 +107,15 @@ export async function DELETE(req: Request) {
   }
 
   const parsed = deleteSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.errors[0]?.message ?? "Invalid input" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
 
   const user = await prisma.user.findUnique({ where: { id: me.id }, include: { welderProfile: true } });
   if (!user) return NextResponse.json({ error: "Account not found" }, { status: 404 });
   if (!(await bcrypt.compare(parsed.data.password, user.passwordHash))) {
     return NextResponse.json({ error: "Password is incorrect" }, { status: 400 });
   }
+  const ownerProblem = await deletionProblem(me.id);
+  if (ownerProblem) return NextResponse.json({ error: ownerProblem }, { status: 409 });
 
   const files = user.welderProfile
     ? [user.welderProfile.avatarUrl, user.welderProfile.resumeUrl, ...parseGallery(user.welderProfile.galleryJson)]
@@ -144,7 +148,9 @@ export async function DELETE(req: Request) {
       data: { businessName: "Deleted supplier", description: "", website: "", logoUrl: "", approved: false },
     }),
     // Off the shelves, but kept so past order lines still point somewhere.
-    prisma.product.updateMany({ where: { supplierId: me.id }, data: { status: "ARCHIVED", featured: false } }),
+    // Products belong to the organization now: a member leaving a company does
+    // not take the company's catalogue down (closeOrganizationsOf, below).
+    prisma.product.updateMany({ where: { supplierId: me.id, organizationId: null }, data: { status: "ARCHIVED", featured: false } }),
     // Nobody is left to award open jobs or to do the work for pending bids.
     // Bids first: the filter relies on the jobs still being OPEN.
     prisma.bid.updateMany({ where: { status: "PENDING", job: { customerId: me.id, status: "OPEN" } }, data: { status: "REJECTED" } }),
@@ -153,6 +159,9 @@ export async function DELETE(req: Request) {
     prisma.cart.deleteMany({ where: { userId: me.id } }),
     prisma.mobileSession.deleteMany({ where: { userId: me.id } }),
   ]);
+
+  // Leave every company; close the organizations nobody else is in.
+  await closeOrganizationsOf(me.id);
 
   notifyBidsClosed(closingBids.map((b) => ({ welderId: b.welderId, jobId: b.jobId, title: b.job.title })));
 

@@ -1,20 +1,23 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { actingOrg, canSell, ownedBy } from "@/lib/org";
 import { redirect, notFound } from "next/navigation";
 import ProductForm from "../../ProductForm";
 
 export const dynamic = "force-dynamic";
 
-export default async function EditProductPage({ params }: { params: { id: string } }) {
+export default async function EditProductPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const session = await getServerSession(authOptions);
   if (!session) redirect(`/login?callbackUrl=/dashboard/supplier/products/${params.id}/edit`);
-  const me = session.user as any;
-  if (me.role !== "SUPPLIER" && me.role !== "ADMIN") redirect("/dashboard");
+  const me = session.user;
+  const org = await actingOrg(me);
+  if (!canSell(org) && me.role !== "ADMIN") redirect("/dashboard");
 
   const product = await prisma.product.findUnique({ where: { id: params.id } });
   if (!product) notFound();
-  if (product.supplierId !== me.id && me.role !== "ADMIN") redirect("/dashboard/supplier/products");
+  if (!ownedBy(org, product.organizationId) && me.role !== "ADMIN") redirect("/dashboard/supplier/products");
 
   const categories = await prisma.productCategory.findMany({
     where: { parentId: { not: null } },

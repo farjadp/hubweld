@@ -2,6 +2,8 @@ import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { deletionProblem, dropPersonalOrgOf } from "@/lib/org-team";
+import { syncSupplierOrg } from "@/lib/org";
 import { requireAdmin, forbidden } from "@/lib/admin-guard";
 
 const patchSchema = z.object({
@@ -11,7 +13,8 @@ const patchSchema = z.object({
   website: z.string().optional(),
 });
 
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+export async function PATCH(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await requireAdmin();
   if (!me) return forbidden();
   const profile = await prisma.supplierProfile.findUnique({ where: { id: params.id } });
@@ -19,19 +22,25 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   const parsed = patchSchema.safeParse(await req.json());
   if (!parsed.success) return NextResponse.json({ error: "Invalid input" }, { status: 400 });
   await prisma.supplierProfile.update({ where: { id: params.id }, data: parsed.data });
+  // Approval is read from the organization now.
+  await syncSupplierOrg(profile.userId);
   return NextResponse.json({ ok: true });
 }
 
-export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await requireAdmin();
   if (!me) return forbidden();
   const profile = await prisma.supplierProfile.findUnique({ where: { id: params.id }, include: { user: true } });
   if (!profile) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const ownerProblem = await deletionProblem(profile.userId, "admin");
+  if (ownerProblem) return NextResponse.json({ error: ownerProblem }, { status: 409 });
   try {
     await prisma.user.delete({ where: { id: profile.userId } });
   } catch (e) {
     return deleteRefused(e);
   }
+  await dropPersonalOrgOf(profile.userId);
   return NextResponse.json({ ok: true });
 }
 

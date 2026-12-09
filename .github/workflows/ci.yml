@@ -1,0 +1,77 @@
+name: CI
+
+# Runs on every pull request and on main: type check, the vitest suite on
+# SQLite (the dev schema), and the production path on PostgreSQL — every
+# migration applied to an empty database, no drift between the migrations and
+# schema.prod.prisma, and the same `next build` the Docker image runs.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Type check and tests (SQLite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - name: Type check
+        run: npx tsc --noEmit -p .
+      - name: Tests
+        run: npm test
+
+  production:
+    name: Migrations and build (PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: hubweld
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:ci@localhost:5432/hubweld
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Use the production schema, as the Docker image does
+        run: cp prisma/schema.prod.prisma prisma/schema.prisma
+      - run: npx prisma generate
+      - name: Apply every migration to an empty database
+        run: npx prisma migrate deploy
+      - name: Migrations match schema.prod.prisma
+        run: |
+          if ! npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code --script > drift.sql; then
+            echo "::error::schema.prod.prisma has changes no migration creates. Add a migration:"
+            cat drift.sql
+            exit 1
+          fi
+      - name: Build
+        run: npx next build

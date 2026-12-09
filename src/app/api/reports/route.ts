@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
+import { buyerRecipients } from "@/lib/org";
 import { opsAddress, sendMailSafe } from "@/lib/email";
 import { button, escapeHtml, layout, notice } from "@/lib/email-templates";
 import { SITE_URL } from "@/lib/site";
@@ -58,9 +59,11 @@ async function resolveTarget(type: (typeof TARGETS)[number], id: string, meId: s
       return r && { ownerId: r.buyerId, label: `Request "${r.title}"`, text: r.description, link: `${SITE_URL}/requests/${id}` };
     }
     case "QUOTE": {
-      // Only the buyer sees a quote, so only the buyer can report one.
-      const q = await prisma.quote.findUnique({ where: { id }, select: { supplierId: true, requestId: true, note: true, request: { select: { buyerId: true } } } });
-      if (!q || q.request.buyerId !== meId) return null;
+      // Only the buying company sees a quote, so only its buyers can report one.
+      const q = await prisma.quote.findUnique({ where: { id }, select: { supplierId: true, requestId: true, note: true, request: { select: { buyerId: true, buyerOrgId: true } } } });
+      if (!q) return null;
+      const buyers = await buyerRecipients(q.request.buyerOrgId, q.request.buyerId);
+      if (!buyers.includes(meId)) return null;
       return { ownerId: q.supplierId, label: "Quote", text: q.note, link: `${SITE_URL}/requests/${q.requestId}` };
     }
     case "PRODUCT": {

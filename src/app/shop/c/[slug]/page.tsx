@@ -10,14 +10,16 @@ const PAGE_SIZE = 48;
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata({ params }: { params: { slug: string } }) {
+export async function generateMetadata(props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   const cat = await prisma.productCategory.findUnique({ where: { slug: params.slug } });
   if (!cat) return { title: "Category" };
   return { title: `${cat.name} — HubWeld Shop`, description: `Browse ${cat.name} from verified welding suppliers.` };
 }
 
-export default async function CategoryPage({ params, searchParams }: { params: { slug: string }; searchParams: { page?: string } }) {
-  const currency = getDisplayCurrency();
+export default async function CategoryPage(props: { params: Promise<{ slug: string }>; searchParams: Promise<{ page?: string }> }) {
+  const [params, searchParams] = await Promise.all([props.params, props.searchParams]);
+  const currency = await getDisplayCurrency();
   const cat = await prisma.productCategory.findUnique({
     where: { slug: params.slug },
     include: { children: true, parent: true },

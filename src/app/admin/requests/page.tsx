@@ -10,7 +10,8 @@ import { STATUS_LABEL, STATUS_STYLE } from "@/app/requests/format";
 export const dynamic = "force-dynamic";
 
 /** Every request, for moderation. Cancelling happens on the request page (admins see the buyer's controls). */
-export default async function AdminRequestsPage({ searchParams }: { searchParams: { status?: string } }) {
+export default async function AdminRequestsPage(props: { searchParams: Promise<{ status?: string }> }) {
+  const searchParams = await props.searchParams;
   const session = await getServerSession(authOptions);
   const me = session?.user as { role: string } | undefined;
   if (!me) redirect("/login?callbackUrl=/admin/requests");

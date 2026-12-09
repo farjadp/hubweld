@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { BadgeCheck, CalendarClock, MapPin, Truck } from "lucide-react";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { actingOrg } from "@/lib/org";
 import { isBlockedBetween } from "@/lib/blocks";
 import { formatCents, formatDollars } from "@/lib/money";
 import { feeRates } from "@/lib/commission";
@@ -15,6 +16,7 @@ import {
   requestForViewer,
   requestInclude,
   supplierMayQuote,
+  viewerFor,
 } from "@/lib/requests";
 import { closesIn, QUOTE_STATUS_LABEL, STATUS_LABEL, STATUS_STYLE } from "../format";
 import QuoteForm from "./QuoteForm";
@@ -25,7 +27,8 @@ export const dynamic = "force-dynamic";
 
 const date = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" });
 
-export default async function RequestPage({ params }: { params: { id: string } }) {
+export default async function RequestPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const session = await getServerSession(authOptions);
   const me = session?.user as { id: string; role: string } | undefined;
   if (!me) redirect(`/login?callbackUrl=/requests/${params.id}`);
@@ -34,7 +37,8 @@ export default async function RequestPage({ params }: { params: { id: string } }
   if (!r) notFound();
   const blocked = me.id !== r.buyerId && (await isBlockedBetween(me.id, r.buyerId));
   const counts = await completedOrderCounts(prisma, r.quotes.map((q) => q.supplierId));
-  const view = requestForViewer(r, me, { blocked, completedOrders: counts });
+  const org = await actingOrg(me);
+  const view = requestForViewer(r, viewerFor(me, org), { blocked, completedOrders: counts });
   if (!view) notFound();
 
   const { isBuyer, isAdmin, isSupplier, myQuoteId } = view.viewer;
@@ -44,13 +48,10 @@ export default async function RequestPage({ params }: { params: { id: string } }
   const myQuote = view.quotes.find((q) => q.id === myQuoteId) ?? null;
   const myRaw = r.quotes.find((q) => q.id === myQuoteId) ?? null;
 
-  const supplierUser = isSupplier
-    ? await prisma.user.findUnique({ where: { id: me.id }, select: { role: true, supplierProfile: { select: { approved: true } } } })
-    : null;
-  const mayQuote = !!supplierUser && supplierMayQuote(supplierUser);
+  const mayQuote = isSupplier && supplierMayQuote(org);
 
   const lastOrder = isBuyer
-    ? await prisma.order.findFirst({ where: { buyerId: me.id }, orderBy: { createdAt: "desc" } })
+    ? await prisma.order.findFirst({ where: { buyerOrgId: org.orgId }, orderBy: { createdAt: "desc" } })
     : null;
   const shipDefaults = {
     name: lastOrder?.shipName ?? "",
@@ -190,7 +191,9 @@ export default async function RequestPage({ params }: { params: { id: string } }
                         <td />
                         {comparable.map((q) => (
                           <td key={q.id} className="px-3 pt-3">
-                            {q.status === "SUBMITTED" && new Date(q.validUntil) > new Date() ? (
+                            {q.status === "SUBMITTED" && new Date(q.validUntil) > new Date() && !org.buyerApproved && !isAdmin ? (
+                              <span className="text-xs text-slate-500">Your company is awaiting approval to buy</span>
+                            ) : q.status === "SUBMITTED" && new Date(q.validUntil) > new Date() ? (
                               <AwardButton requestId={view.id} quoteId={q.id} label={q.label} goodsCents={q.subtotalCents} freightCents={q.shippingCents} defaults={shipDefaults} />
                             ) : q.status === "SUBMITTED" ? (
                               <span className="text-xs text-slate-500">Expired</span>

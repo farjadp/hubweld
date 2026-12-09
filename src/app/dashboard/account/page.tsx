@@ -12,7 +12,7 @@ export const metadata = { title: "Account settings" };
 export default async function AccountPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login?callbackUrl=/dashboard/account");
-  const me = session.user as any;
+  const me = session.user;
 
   const user = await prisma.user.findUnique({
     where: { id: me.id },

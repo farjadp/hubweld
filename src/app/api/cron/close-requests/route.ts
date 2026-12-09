@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { buyerRecipients } from "@/lib/org";
 import { cronAuthorised } from "@/lib/cron";
 import { notifyUsers } from "@/lib/push";
 import { sendMailSafe } from "@/lib/email";
@@ -31,14 +32,14 @@ export async function GET(request: Request) {
   // 1. Close.
   const toClose = await prisma.request.findMany({
     where: { status: "OPEN", closesAt: { lte: now } },
-    select: { id: true, title: true, buyerId: true, buyer: { select: { email: true, name: true } }, _count: { select: { quotes: { where: { status: "SUBMITTED" } } } } },
+    select: { id: true, title: true, buyerId: true, buyerOrgId: true, buyer: { select: { email: true, name: true } }, _count: { select: { quotes: { where: { status: "SUBMITTED" } } } } },
     take: 500,
   });
   for (const r of toClose) {
     const { count } = await prisma.request.updateMany({ where: { id: r.id, status: "OPEN", closesAt: { lte: now } }, data: { status: "CLOSED" } });
     if (count === 0) continue;
     const n = r._count.quotes;
-    notifyUsers(r.buyerId, {
+    notifyUsers(await buyerRecipients(r.buyerOrgId, r.buyerId), {
       title: `Closed: ${r.title}`,
       body: n ? `Compare ${n} quote${n === 1 ? "" : "s"} and award one within ${AWARD_WINDOW_DAYS} days.` : "No supplier quoted. You can post it again.",
       data: { type: "request", requestId: r.id },
@@ -60,13 +61,13 @@ export async function GET(request: Request) {
   // 2. Expire.
   const toExpire = await prisma.request.findMany({
     where: { status: { in: ["OPEN", "CLOSED"] }, closesAt: { lte: new Date(now.getTime() - AWARD_WINDOW_DAYS * DAY) } },
-    select: { id: true, title: true, buyerId: true },
+    select: { id: true, title: true, buyerId: true, buyerOrgId: true },
     take: 500,
   });
   for (const r of toExpire) {
     const suppliers = await prisma.$transaction((tx) => cancelRequest(tx, r.id));
     notifyUsers(suppliers, { title: r.title, body: "The buyer did not award this request, so your quote is closed.", data: { type: "request", requestId: r.id } });
-    notifyUsers(r.buyerId, { title: `Cancelled: ${r.title}`, body: `Nothing was awarded within ${AWARD_WINDOW_DAYS} days.`, data: { type: "request", requestId: r.id } });
+    notifyUsers(await buyerRecipients(r.buyerOrgId, r.buyerId), { title: `Cancelled: ${r.title}`, body: `Nothing was awarded within ${AWARD_WINDOW_DAYS} days.`, data: { type: "request", requestId: r.id } });
   }
 
   // 3. Nudge.
@@ -76,11 +77,11 @@ export async function GET(request: Request) {
       closesAt: { gt: new Date(now.getTime() + 23 * HOUR), lte: new Date(now.getTime() + 24 * HOUR) },
       quotes: { none: { status: "SUBMITTED" } },
     },
-    select: { id: true, title: true, buyerId: true },
+    select: { id: true, title: true, buyerId: true, buyerOrgId: true },
     take: 500,
   });
   for (const r of quiet) {
-    notifyUsers(r.buyerId, {
+    notifyUsers(await buyerRecipients(r.buyerOrgId, r.buyerId), {
       title: r.title,
       body: "Closes in 24 hours with no quotes yet. Extending it once can help.",
       data: { type: "request", requestId: r.id },

@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { Clock, MapPin, Package, Search } from "lucide-react";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { actingOrg, canSell } from "@/lib/org";
 import { contains } from "@/lib/search";
 import { hiddenUserIds } from "@/lib/blocks";
 import { closesIn } from "./format";
@@ -14,12 +15,14 @@ export const dynamic = "force-dynamic";
  * The Request Board. Suppliers see open requests they can quote, closing
  * soonest first. Everyone else is sent to post a request or to their own.
  */
-export default async function RequestBoardPage({ searchParams }: { searchParams: { q?: string; soon?: string } }) {
+export default async function RequestBoardPage(props: { searchParams: Promise<{ q?: string; soon?: string }> }) {
+  const searchParams = await props.searchParams;
   const session = await getServerSession(authOptions);
   const me = session?.user as { id: string; role: string } | undefined;
   if (!me) redirect("/login?callbackUrl=/requests");
+  const org = await actingOrg(me);
 
-  if (me.role !== "SUPPLIER" && me.role !== "ADMIN") {
+  if (!canSell(org) && me.role !== "ADMIN") {
     return (
       <div className="mx-auto max-w-2xl py-10">
         <span className="section-label">Request Board</span>
@@ -39,7 +42,7 @@ export default async function RequestBoardPage({ searchParams }: { searchParams:
     );
   }
 
-  const profile = me.role === "SUPPLIER" ? await prisma.supplierProfile.findUnique({ where: { userId: me.id }, select: { approved: true } }) : null;
+  const awaitingApproval = canSell(org) && !org.supplierApproved;
   const q = searchParams.q?.trim() ?? "";
   const soon = searchParams.soon === "1";
   const now = new Date();
@@ -50,6 +53,7 @@ export default async function RequestBoardPage({ searchParams }: { searchParams:
       status: "OPEN",
       closesAt: soon ? { gt: now, lte: new Date(now.getTime() + 48 * 3_600_000) } : { gt: now },
       buyerId: { notIn: [me.id, ...hidden] },
+      NOT: { buyerOrgId: org.orgId },
       ...(q
         ? {
             OR: [
@@ -64,7 +68,7 @@ export default async function RequestBoardPage({ searchParams }: { searchParams:
     include: {
       items: { orderBy: { sortOrder: "asc" }, take: 3, select: { description: true, quantity: true } },
       _count: { select: { items: true } },
-      quotes: { where: { supplierId: me.id, status: { not: "WITHDRAWN" } }, select: { id: true } },
+      quotes: { where: { supplierOrgId: org.orgId, status: { not: "WITHDRAWN" } }, select: { id: true } },
     },
   });
 
@@ -79,7 +83,7 @@ export default async function RequestBoardPage({ searchParams }: { searchParams:
         <Link href="/dashboard/requests" className="btn-secondary text-sm">My quotes</Link>
       </div>
 
-      {profile && !profile.approved && (
+      {awaitingApproval && (
         <div className="mt-6 rounded-sm border border-amber-500/40 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           Your supplier profile is awaiting verification. You can read requests now and quote as soon as HubWeld approves your
           profile. <Link href="/dashboard/account" className="font-semibold underline">Check your business details</Link>.
