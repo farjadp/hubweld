@@ -158,8 +158,8 @@ model Product {
   supplierId  String
   supplier    User     @relation(fields: [supplierId], references: [id], onDelete: Cascade)
   // Owner. supplierId stays: who listed it.
-  organizationId String?
-  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   categoryId  String
   category    ProductCategory @relation(fields: [categoryId], references: [id])
   slug        String   @unique
@@ -203,8 +203,8 @@ model Order {
   id            String   @id @default(cuid())
   buyerId       String
   buyer         User     @relation(fields: [buyerId], references: [id], onDelete: Cascade)
-  buyerOrgId    String?
-  buyerOrg      Organization? @relation("BuyerOrgOrders", fields: [buyerOrgId], references: [id], onDelete: Restrict)
+  buyerOrgId    String
+  buyerOrg      Organization @relation("BuyerOrgOrders", fields: [buyerOrgId], references: [id], onDelete: Restrict)
   status        String   @default("PENDING") // PENDING | PAID | SHIPPED | COMPLETED | CANCELLED
   // How the buyer asked to settle: "contact" (we call them) or "net30"
   // (invoice on 30-day terms). The checkout form has always collected this and
@@ -301,8 +301,8 @@ model OrderItem {
   productId    String?
   supplierId   String
   supplier     User     @relation("SupplierItems", fields: [supplierId], references: [id])
-  supplierOrgId String?
-  supplierOrg   Organization? @relation("SupplierOrgItems", fields: [supplierOrgId], references: [id], onDelete: Restrict)
+  supplierOrgId String
+  supplierOrg   Organization @relation("SupplierOrgItems", fields: [supplierOrgId], references: [id], onDelete: Restrict)
   nameSnapshot String
   priceCents   Int
   quantity     Int
@@ -322,8 +322,8 @@ model SupplierPayout {
   order           Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
   supplierId      String
   supplier        User      @relation("SupplierPayouts", fields: [supplierId], references: [id], onDelete: Restrict)
-  supplierOrgId   String?
-  supplierOrg     Organization? @relation("SupplierOrgPayouts", fields: [supplierOrgId], references: [id], onDelete: Restrict)
+  supplierOrgId   String
+  supplierOrg     Organization @relation("SupplierOrgPayouts", fields: [supplierOrgId], references: [id], onDelete: Restrict)
   goodsCents      Int       // the supplier's live (not cancelled) lines
   freightCents    Int       @default(0) // freight the supplier priced and ships
   grossCents      Int       // goods + freight
@@ -340,7 +340,8 @@ model SupplierPayout {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  @@unique([orderId, supplierId])
+  /// One payout per supplier organization per order (migration B).
+  @@unique([orderId, supplierOrgId])
   @@index([status, dueAt])
   @@index([supplierId])
   @@index([supplierOrgId])
@@ -504,8 +505,8 @@ model Request {
   id                 String    @id @default(cuid())
   buyerId            String
   buyer              User      @relation("BuyerRequests", fields: [buyerId], references: [id], onDelete: Cascade)
-  buyerOrgId         String?
-  buyerOrg           Organization? @relation("BuyerOrgRequests", fields: [buyerOrgId], references: [id], onDelete: Restrict)
+  buyerOrgId         String
+  buyerOrg           Organization @relation("BuyerOrgRequests", fields: [buyerOrgId], references: [id], onDelete: Restrict)
   title              String
   description        String    @default("")
   neededBy           DateTime? // a wish, not a promise
@@ -552,8 +553,8 @@ model Quote {
   supplierId    String
   supplier      User        @relation("SupplierQuotes", fields: [supplierId], references: [id], onDelete: Cascade)
   // One quote per supplier organization; supplierId is who last submitted it.
-  supplierOrgId String?
-  supplierOrg   Organization? @relation("SupplierOrgQuotes", fields: [supplierOrgId], references: [id], onDelete: Restrict)
+  supplierOrgId String
+  supplierOrg   Organization @relation("SupplierOrgQuotes", fields: [supplierOrgId], references: [id], onDelete: Restrict)
   shippingCents Int         @default(0) // the supplier's freight price, CAD
   leadTimeDays  Int
   validUntil    DateTime
@@ -564,7 +565,7 @@ model Quote {
   updatedAt     DateTime    @updatedAt
   lines         QuoteLine[]
 
-  @@unique([requestId, supplierId])
+  /// One quote per supplier organization per request (migration B).
   @@unique([requestId, supplierOrgId])
   @@index([supplierId])
 }
