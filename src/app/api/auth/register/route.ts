@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { syncSupplierOrg } from "@/lib/org";
 import { consume, clientIp, LIMITS, tooManyMessage } from "@/lib/rate-limit";
 
 const schema = z.object({
@@ -42,5 +43,7 @@ export async function POST(req: Request) {
       supplierProfile: role === "SUPPLIER" ? { create: { businessName: businessName || name } } : undefined,
     },
   });
+  // Every account starts with its own organization; a supplier's is a supplier organization.
+  await syncSupplierOrg(user.id);
   return NextResponse.json({ id: user.id });
 }

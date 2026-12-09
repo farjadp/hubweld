@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { syncSupplierOrg } from "@/lib/org";
 import { requireAdmin, forbidden } from "@/lib/admin-guard";
 
 const patchSchema = z.object({
@@ -19,6 +20,8 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   const parsed = patchSchema.safeParse(await req.json());
   if (!parsed.success) return NextResponse.json({ error: "Invalid input" }, { status: 400 });
   await prisma.supplierProfile.update({ where: { id: params.id }, data: parsed.data });
+  // Approval is read from the organization now.
+  await syncSupplierOrg(profile.userId);
   return NextResponse.json({ ok: true });
 }
 

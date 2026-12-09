@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { ensurePersonalOrg } from "@/lib/org";
 import { requireAdmin, forbidden } from "@/lib/admin-guard";
 
 const schema = z.object({
@@ -35,6 +36,6 @@ export async function POST(req: Request) {
   const cat = await prisma.productCategory.findUnique({ where: { id: rest.categoryId } });
   if (!cat) return NextResponse.json({ error: "Invalid category" }, { status: 400 });
 
-  const product = await prisma.product.create({ data: { ...rest, supplierId } });
+  const product = await prisma.product.create({ data: { ...rest, supplierId, organizationId: await ensurePersonalOrg(supplierId) } });
   return NextResponse.json({ id: product.id });
 }

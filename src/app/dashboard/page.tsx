@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { actingOrg, canSell } from "@/lib/org";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { formatDollars } from "@/lib/money";
@@ -14,9 +15,14 @@ export default async function DashboardPage() {
 
   if (me.role === "CUSTOMER") {
     const jobs = await prisma.job.findMany({ where: { customerId: me.id }, include: { _count: { select: { bids: true } } }, orderBy: { createdAt: "desc" } });
+    // A customer invited into a supplier company also sells for it.
+    const org = await actingOrg(me);
     return (
       <Wrapper title={`Welcome, ${me.name}`} subtitle="Your posted jobs and bids overview.">
-        <div className="mb-4 flex justify-end"><Link href="/jobs/new" className="btn-primary">Post a Job</Link></div>
+        <div className="mb-4 flex justify-end gap-2">
+          {canSell(org) && <Link href="/dashboard/supplier" className="btn-secondary">{org.name}: supplier dashboard</Link>}
+          <Link href="/jobs/new" className="btn-primary">Post a Job</Link>
+        </div>
         <Stats items={[["Active jobs", jobs.filter((j) => j.status !== "COMPLETED" && j.status !== "CANCELLED").length], ["Total bids received", jobs.reduce((a, j) => a + j._count.bids, 0)], ["Completed", jobs.filter((j) => j.status === "COMPLETED").length]]} />
         <h3 className="mt-8 mb-2 font-bold">My jobs</h3>
         {jobs.length === 0 ? <p className="text-slate-600">No jobs yet. Post your first one.</p> : (

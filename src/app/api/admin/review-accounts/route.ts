@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
+import { ensurePersonalOrg, syncSupplierOrg } from "@/lib/org";
 import { requireAdmin, forbidden } from "@/lib/admin-guard";
 
 const DAYS = 30;
@@ -89,6 +90,7 @@ async function createAccounts() {
     create: { userId: ids.supplier, businessName: "Review Supplier Co.", description: "Demo supplier account for app review.", approved: true },
     update: { approved: true },
   });
+  await syncSupplierOrg(ids.supplier);
 
   let job = await prisma.job.findFirst({ where: { customerId: ids.customer, title: DEMO_JOB_TITLE } });
   if (!job) {
@@ -115,6 +117,7 @@ async function createAccounts() {
     await prisma.product.create({
       data: {
         supplierId: ids.supplier,
+        organizationId: await ensurePersonalOrg(ids.supplier),
         categoryId: category.id,
         slug: `review-demo-${ids.supplier.slice(-6)}`,
         name: "Demo welding gloves (review)",

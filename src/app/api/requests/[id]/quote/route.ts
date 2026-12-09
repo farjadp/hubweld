@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/current-user";
+import { Prisma } from "@prisma/client";
+import { actingOrg, sellProblem } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import { isBlockedBetween } from "@/lib/blocks";
 import { notifyUsers } from "@/lib/push";
@@ -17,10 +19,10 @@ export const dynamic = "force-dynamic";
 export async function PUT(req: Request, { params }: { params: { id: string } }) {
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
-  if (me.role !== "SUPPLIER") return NextResponse.json({ error: "Only suppliers can quote." }, { status: 403 });
-
-  const user = await prisma.user.findUnique({ where: { id: me.id }, select: { role: true, supplierProfile: { select: { approved: true } } } });
-  if (!user || !supplierMayQuote(user)) {
+  const org = await actingOrg(me);
+  const denied = sellProblem(org);
+  if (denied) return denied;
+  if (!supplierMayQuote(org)) {
     return NextResponse.json({ error: "Your supplier profile is awaiting approval. You can quote once HubWeld has verified it." }, { status: 403 });
   }
 
@@ -28,7 +30,7 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
     where: { id: params.id },
     include: { items: { select: { id: true, quantity: true, conditions: true } } },
   });
-  if (!r || r.buyerId === me.id || (await isBlockedBetween(me.id, r.buyerId))) {
+  if (!r || r.buyerId === me.id || r.buyerOrgId === org.orgId || (await isBlockedBetween(me.id, r.buyerId))) {
     return NextResponse.json({ error: "Request not found" }, { status: 404 });
   }
   if (!canQuote(r)) return NextResponse.json({ error: "Request is closed" }, { status: 400 });
@@ -39,12 +41,12 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
 
   const linked = q.lines.map((l) => l.productId).filter((id): id is string => !!id);
   const own = linked.length
-    ? new Set((await prisma.product.findMany({ where: { id: { in: linked }, supplierId: me.id }, select: { id: true } })).map((p) => p.id))
+    ? new Set((await prisma.product.findMany({ where: { id: { in: linked }, organizationId: org.orgId }, select: { id: true } })).map((p) => p.id))
     : new Set<string>();
   const problem = quoteProblem(r, q, own);
   if (problem) return NextResponse.json({ error: problem }, { status: 400 });
 
-  const limited = await consume(`quote:${me.id}`, LIMITS.quote);
+  const limited = await consume(`quote:${org.orgId}`, LIMITS.quote);
   if (!limited.ok) return NextResponse.json({ error: tooManyMessage(limited.retryAfterSec) }, { status: 429 });
 
   const subtotalCents = quoteSubtotal(q.lines);
@@ -59,28 +61,41 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
     productId: l.productId ?? null,
   }));
 
-  const result = await prisma.$transaction(async (tx) => {
-    // Re-read inside the transaction: the request may have closed or been awarded meanwhile.
-    const fresh = await tx.request.findUnique({ where: { id: r.id }, select: { status: true, closesAt: true } });
-    if (!fresh || !canQuote(fresh)) return null;
-    const existing = await tx.quote.findUnique({ where: { requestId_supplierId: { requestId: r.id, supplierId: me.id } } });
-    if (existing && existing.status !== "SUBMITTED" && existing.status !== "WITHDRAWN") return null;
-    const data = {
-      shippingCents: q.shippingCents,
-      leadTimeDays: q.leadTimeDays,
-      validUntil: q.validUntil,
-      note: q.note,
-      subtotalCents,
-      status: "SUBMITTED",
-    };
-    if (existing) {
-      await tx.quoteLine.deleteMany({ where: { quoteId: existing.id } });
-      await tx.quote.update({ where: { id: existing.id }, data: { ...data, lines: { create: lines } } });
-      return { id: existing.id, revised: true };
+  let result: { id: string; revised: boolean } | null;
+  try {
+    result = await prisma.$transaction(async (tx) => {
+      // Re-read inside the transaction: the request may have closed or been awarded meanwhile.
+      const fresh = await tx.request.findUnique({ where: { id: r.id }, select: { status: true, closesAt: true } });
+      if (!fresh || !canQuote(fresh)) return null;
+      // One quote per organization: a colleague's submission is revised, not duplicated.
+      const existing = await tx.quote.findUnique({ where: { requestId_supplierOrgId: { requestId: r.id, supplierOrgId: org.orgId } } });
+      if (existing && existing.status !== "SUBMITTED" && existing.status !== "WITHDRAWN") return null;
+      const data = {
+        shippingCents: q.shippingCents,
+        leadTimeDays: q.leadTimeDays,
+        validUntil: q.validUntil,
+        note: q.note,
+        subtotalCents,
+        status: "SUBMITTED",
+      };
+      if (existing) {
+        await tx.quoteLine.deleteMany({ where: { quoteId: existing.id } });
+        await tx.quote.update({ where: { id: existing.id }, data: { ...data, lines: { create: lines } } });
+        return { id: existing.id, revised: true };
+      }
+      const created = await tx.quote.create({
+        data: { ...data, requestId: r.id, supplierId: me.id, supplierOrgId: org.orgId, lines: { create: lines } },
+      });
+      return { id: created.id, revised: false };
+    });
+  } catch (e) {
+    // (requestId, supplierId) is still unique: this person already quoted the
+    // request for another organization they belong to.
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      return NextResponse.json({ error: "You already quoted this request for another company." }, { status: 409 });
     }
-    const created = await tx.quote.create({ data: { ...data, requestId: r.id, supplierId: me.id, lines: { create: lines } } });
-    return { id: created.id, revised: false };
-  });
+    throw e;
+  }
   if (!result) return NextResponse.json({ error: "Request is closed" }, { status: 400 });
 
   notifyUsers(r.buyerId, {

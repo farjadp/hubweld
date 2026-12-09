@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/current-user";
+import { actingOrg, ownedBy, sellProblem } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import { notifyUsers } from "@/lib/push";
 import { orderReference } from "@/lib/api-dto";
@@ -16,7 +17,12 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   if (!parsed.success) return NextResponse.json({ error: "Invalid input" }, { status: 400 });
   const item = await prisma.orderItem.findUnique({ where: { id: params.id } });
   if (!item) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (item.supplierId !== me.id && me.role !== "ADMIN") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (me.role !== "ADMIN") {
+    const org = await actingOrg(me);
+    if (!ownedBy(org, item.supplierOrgId)) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    const denied = sellProblem(org);
+    if (denied) return denied;
+  }
 
   const next = parsed.data.status;
   if (next === item.status) return NextResponse.json({ ok: true });

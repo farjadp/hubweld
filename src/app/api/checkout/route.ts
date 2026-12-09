@@ -7,6 +7,7 @@ import { getOrCreateCart, cartTotals } from "@/lib/cart";
 import { sendOrderReceivedToBuyer, sendOrderAlertToOps, sendOrderAlertToSupplier } from "@/lib/order-emails";
 import { takeStock, StockError } from "@/lib/orders";
 import { createPayouts } from "@/lib/payouts";
+import { actingOrg, memberIdsWithScope, supplierOrgOf } from "@/lib/org";
 
 const schema = z.object({
   name: z.string().min(2),
@@ -28,14 +29,17 @@ export async function POST(req: Request) {
   if (!parsed.success) return NextResponse.json({ error: "Invalid input", details: parsed.error.flatten() }, { status: 400 });
   const d = parsed.data;
 
+  const buyerOrg = await actingOrg(me);
   const cart = await getOrCreateCart(me.id);
   if (cart.items.length === 0) return NextResponse.json({ error: "Cart is empty" }, { status: 400 });
 
   // Validate stock and snapshot prices
-  const items = cart.items.map((i) => ({
-    productId: i.productId, supplierId: i.product.supplierId, name: i.product.name,
-    priceCents: i.product.priceCents, quantity: i.quantity, stock: i.product.stock,
-  }));
+  const items = await Promise.all(
+    cart.items.map(async (i) => ({
+      productId: i.productId, supplierId: i.product.supplierId, supplierOrgId: await supplierOrgOf(i.product),
+      name: i.product.name, priceCents: i.product.priceCents, quantity: i.quantity, stock: i.product.stock,
+    }))
+  );
   const insufficient = items.find((i) => i.quantity > i.stock);
   if (insufficient) return NextResponse.json({ error: `Insufficient stock for ${insufficient.name}` }, { status: 400 });
 
@@ -52,6 +56,7 @@ export async function POST(req: Request) {
       const o = await tx.order.create({
         data: {
           buyerId: me.id,
+          buyerOrgId: buyerOrg.orgId,
           // No gateway is connected, so nothing has been charged. Every order
           // starts PENDING and is settled by the team contacting the buyer.
           status: "PENDING",
@@ -65,7 +70,7 @@ export async function POST(req: Request) {
           shipCountry: d.country, shipPhone: d.phone, notes: d.notes,
           items: {
             create: items.map((i) => ({
-              productId: i.productId, supplierId: i.supplierId,
+              productId: i.productId, supplierId: i.supplierId, supplierOrgId: i.supplierOrgId,
               nameSnapshot: i.name, priceCents: i.priceCents, quantity: i.quantity,
             })),
           },
@@ -137,9 +142,13 @@ export async function POST(req: Request) {
     ),
   ]);
 
-  for (const s of suppliers) {
-    const lines = items.filter((i) => i.supplierId === s.id).length;
-    notifyUsers(s.id, {
+  // Push to everyone who sells for each supplier organization, not only the
+  // member who listed the product.
+  for (const orgId of new Set(items.map((i) => i.supplierOrgId))) {
+    const lines = items.filter((i) => i.supplierOrgId === orgId).length;
+    const listers = items.filter((i) => i.supplierOrgId === orgId).map((i) => i.supplierId);
+    const recipients = [...new Set([...listers, ...(await memberIdsWithScope(orgId, "SELL"))])];
+    notifyUsers(recipients, {
       title: `New order ${payload.reference}`,
       body: `${lines} line${lines === 1 ? "" : "s"} to fulfil · ship to ${d.city}`,
       data: { type: "supplier-order", orderId: order.id },

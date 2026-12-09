@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/current-user";
+import { actingOrg, canSell } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import { isBlockedBetween } from "@/lib/blocks";
 import { notifyUsers } from "@/lib/push";
@@ -27,7 +28,8 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
   if (!r) return NOT_FOUND();
   const blocked = me.id !== r.buyerId && (await isBlockedBetween(me.id, r.buyerId));
   const counts = await completedOrderCounts(prisma, r.quotes.map((q) => q.supplierId));
-  const view = requestForViewer(r, me, { blocked, completedOrders: counts });
+  const org = await actingOrg(me);
+  const view = requestForViewer(r, { ...me, sellerOrgId: canSell(org) ? org.orgId : null }, { blocked, completedOrders: counts });
   return view ? NextResponse.json(view) : NOT_FOUND();
 }
 

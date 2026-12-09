@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { actingOrg, canSell } from "@/lib/org";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { formatCents } from "@/lib/money";
@@ -11,10 +12,11 @@ export default async function SupplierProductsPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login?callbackUrl=/dashboard/supplier/products");
   const me = session.user as any;
-  if (me.role !== "SUPPLIER" && me.role !== "ADMIN") redirect("/dashboard");
+  const org = await actingOrg(me);
+  if (!canSell(org) && me.role !== "ADMIN") redirect("/dashboard");
 
   const products = await prisma.product.findMany({
-    where: { supplierId: me.id },
+    where: { organizationId: org.orgId },
     include: { category: true },
     orderBy: { createdAt: "desc" },
   });

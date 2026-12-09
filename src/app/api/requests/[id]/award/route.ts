@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/current-user";
+import { memberIdsWithScope } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import { notifyUsers } from "@/lib/push";
 import { orderReference } from "@/lib/api-dto";
@@ -67,7 +68,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     sendOrderAlertToSupplier(payload, { email: supplier.email, name: supplierName, items: payload.items }),
   ]);
 
-  notifyUsers(result.supplierId, {
+  const winners = result.supplierOrgId ? await memberIdsWithScope(result.supplierOrgId, "SELL") : [];
+  notifyUsers([result.supplierId, ...winners], {
     title: "Your quote won",
     body: `${result.title} · order ${payload.reference}`,
     data: { type: "supplier-order", orderId: order.id },

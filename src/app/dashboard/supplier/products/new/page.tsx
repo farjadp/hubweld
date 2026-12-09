@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { actingOrg, canSell } from "@/lib/org";
 import { redirect } from "next/navigation";
 import ProductForm from "../ProductForm";
 
@@ -10,7 +11,8 @@ export default async function NewProductPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login?callbackUrl=/dashboard/supplier/products/new");
   const me = session.user as any;
-  if (me.role !== "SUPPLIER" && me.role !== "ADMIN") redirect("/dashboard");
+  const org = await actingOrg(me);
+  if (!canSell(org) && me.role !== "ADMIN") redirect("/dashboard");
 
   const categories = await prisma.productCategory.findMany({
     where: { parentId: { not: null } },

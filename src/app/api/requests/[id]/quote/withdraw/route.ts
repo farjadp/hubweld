@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/current-user";
+import { actingOrg, sellProblem } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import { canQuote } from "@/lib/requests";
 
@@ -9,8 +10,11 @@ export const dynamic = "force-dynamic";
 export async function POST(_req: Request, { params }: { params: { id: string } }) {
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
+  const org = await actingOrg(me);
+  const denied = sellProblem(org);
+  if (denied) return denied;
   const r = await prisma.request.findUnique({ where: { id: params.id }, select: { id: true, status: true, closesAt: true } });
-  const quote = r && (await prisma.quote.findUnique({ where: { requestId_supplierId: { requestId: r.id, supplierId: me.id } } }));
+  const quote = r && (await prisma.quote.findUnique({ where: { requestId_supplierOrgId: { requestId: r.id, supplierOrgId: org.orgId } } }));
   if (!r || !quote) return NextResponse.json({ error: "Quote not found" }, { status: 404 });
   if (!canQuote(r)) return NextResponse.json({ error: "The request has closed; your quote stands until the buyer decides." }, { status: 400 });
 

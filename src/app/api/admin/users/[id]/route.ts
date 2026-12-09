@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { syncSupplierOrg } from "@/lib/org";
 import { requireAdmin, forbidden } from "@/lib/admin-guard";
 
 export async function POST(req: Request, { params }: { params: { id: string } }) {
@@ -24,6 +25,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       if (role === "SUPPLIER") {
         await prisma.supplierProfile.upsert({ where: { userId: params.id }, create: { userId: params.id }, update: {} });
       }
+      await syncSupplierOrg(params.id);
       break;
     }
     default: return NextResponse.json({ error: "Unknown action" }, { status: 400 });

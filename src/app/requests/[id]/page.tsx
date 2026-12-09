@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { BadgeCheck, CalendarClock, MapPin, Truck } from "lucide-react";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { actingOrg, canSell } from "@/lib/org";
 import { isBlockedBetween } from "@/lib/blocks";
 import { formatCents, formatDollars } from "@/lib/money";
 import { feeRates } from "@/lib/commission";
@@ -34,7 +35,8 @@ export default async function RequestPage({ params }: { params: { id: string } }
   if (!r) notFound();
   const blocked = me.id !== r.buyerId && (await isBlockedBetween(me.id, r.buyerId));
   const counts = await completedOrderCounts(prisma, r.quotes.map((q) => q.supplierId));
-  const view = requestForViewer(r, me, { blocked, completedOrders: counts });
+  const org = await actingOrg(me);
+  const view = requestForViewer(r, { ...me, sellerOrgId: canSell(org) ? org.orgId : null }, { blocked, completedOrders: counts });
   if (!view) notFound();
 
   const { isBuyer, isAdmin, isSupplier, myQuoteId } = view.viewer;
@@ -44,10 +46,7 @@ export default async function RequestPage({ params }: { params: { id: string } }
   const myQuote = view.quotes.find((q) => q.id === myQuoteId) ?? null;
   const myRaw = r.quotes.find((q) => q.id === myQuoteId) ?? null;
 
-  const supplierUser = isSupplier
-    ? await prisma.user.findUnique({ where: { id: me.id }, select: { role: true, supplierProfile: { select: { approved: true } } } })
-    : null;
-  const mayQuote = !!supplierUser && supplierMayQuote(supplierUser);
+  const mayQuote = isSupplier && supplierMayQuote(org);
 
   const lastOrder = isBuyer
     ? await prisma.order.findFirst({ where: { buyerId: me.id }, orderBy: { createdAt: "desc" } })

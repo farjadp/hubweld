@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { ensurePersonalOrg } from "@/lib/org";
 import { requireAdmin, forbidden } from "@/lib/admin-guard";
 
 const patchSchema = z.object({
@@ -33,7 +34,11 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     if (dup) return NextResponse.json({ error: "Slug already in use" }, { status: 409 });
   }
 
-  await prisma.product.update({ where: { id: params.id }, data: parsed.data });
+  // Moving a product to another supplier moves it to that supplier's organization.
+  const owner = parsed.data.supplierId && parsed.data.supplierId !== product.supplierId
+    ? { organizationId: await ensurePersonalOrg(parsed.data.supplierId) }
+    : {};
+  await prisma.product.update({ where: { id: params.id }, data: { ...parsed.data, ...owner } });
   return NextResponse.json({ ok: true });
 }
 

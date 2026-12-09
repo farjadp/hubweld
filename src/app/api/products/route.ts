@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/current-user";
+import { actingOrg, sellProblem } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import { contains } from "@/lib/search";
 import { hiddenUserIds } from "@/lib/blocks";
@@ -69,13 +70,17 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
-  if (me.role !== "SUPPLIER" && me.role !== "ADMIN") return NextResponse.json({ error: "Suppliers only" }, { status: 403 });
+  const org = await actingOrg(me);
+  if (me.role !== "ADMIN") {
+    const denied = sellProblem(org);
+    if (denied) return denied;
+  }
   const parsed = schema.safeParse(await req.json());
   if (!parsed.success) return NextResponse.json({ error: "Invalid input", details: parsed.error.flatten() }, { status: 400 });
   const dup = await prisma.product.findUnique({ where: { slug: parsed.data.slug } });
   if (dup) return NextResponse.json({ error: "Slug already in use" }, { status: 409 });
   const cat = await prisma.productCategory.findUnique({ where: { id: parsed.data.categoryId } });
   if (!cat) return NextResponse.json({ error: "Invalid category" }, { status: 400 });
-  const product = await prisma.product.create({ data: { ...parsed.data, supplierId: me.id } });
+  const product = await prisma.product.create({ data: { ...parsed.data, supplierId: me.id, organizationId: org.orgId } });
   return NextResponse.json({ id: product.id });
 }

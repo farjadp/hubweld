@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { actingOrg, canSell, hasScope } from "@/lib/org";
 import { formatCents } from "@/lib/money";
 import { formatBps } from "@/lib/commission";
 import PayoutBadge, { PAYOUT_STATUS_HELP } from "@/components/PayoutBadge";
@@ -18,17 +19,20 @@ export default async function SupplierPayoutsPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login?callbackUrl=/dashboard/supplier/payouts");
   const me = session.user as any;
-  if (me.role !== "SUPPLIER" && me.role !== "ADMIN") redirect("/dashboard");
+  const org = await actingOrg(me);
+  if (!canSell(org) && me.role !== "ADMIN") redirect("/dashboard");
+  // Payouts are money: members need FINANCE, not only SELL.
+  if (!hasScope(org, "FINANCE") && me.role !== "ADMIN") redirect("/dashboard/supplier");
 
   const [payouts, pending, paid] = await Promise.all([
     prisma.supplierPayout.findMany({
-      where: { supplierId: me.id },
+      where: { supplierOrgId: org.orgId },
       include: { order: { select: { id: true, createdAt: true, commissionBps: true } } },
       orderBy: { createdAt: "desc" },
       take: 200,
     }),
-    prisma.supplierPayout.aggregate({ where: { supplierId: me.id, status: { in: ["ON_HOLD", "DUE"] } }, _sum: { netCents: true } }),
-    prisma.supplierPayout.aggregate({ where: { supplierId: me.id, status: "PAID" }, _sum: { netCents: true } }),
+    prisma.supplierPayout.aggregate({ where: { supplierOrgId: org.orgId, status: { in: ["ON_HOLD", "DUE"] } }, _sum: { netCents: true } }),
+    prisma.supplierPayout.aggregate({ where: { supplierOrgId: org.orgId, status: "PAID" }, _sum: { netCents: true } }),
   ]);
 
   return (
