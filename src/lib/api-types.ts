@@ -243,6 +243,8 @@ export type OrgDTO = {
   taxNumber: string;
   country: string;
   salesContactUserId: string | null;
+  defaultCurrency?: string;
+  payoutCurrency?: string;
   canManage: boolean;
   memberships: { id: string; name: string; kind: string; isSupplier: boolean; role: string }[];
 };

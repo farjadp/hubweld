@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { billingIdentity } from "@/lib/org-addresses";
 import { requireAdmin, forbidden } from "@/lib/admin-guard";
 import { nextInvoiceNumber } from "@/lib/invoices";
 
@@ -21,7 +22,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
   const order = await prisma.order.findUnique({
     where: { id: params.id },
-    include: { invoices: { where: { status: { not: "VOID" } }, select: { number: true } } },
+    include: { invoices: { where: { status: { not: "VOID" } }, select: { number: true } }, buyer: { select: { name: true } } },
   });
   if (!order) return NextResponse.json({ error: "Order not found" }, { status: 404 });
   if (order.status === "CANCELLED") return NextResponse.json({ error: "This order was cancelled" }, { status: 400 });
@@ -38,6 +39,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     issuedAt,
     dueAt: new Date(issuedAt.getTime() + parsed.data.dueDays * 86_400_000),
     notes: parsed.data.notes,
+    // Bill to the buyer's company as it is today; later edits leave this invoice alone.
+    ...(await billingIdentity(prisma, order.buyerOrgId, order.shipCompany || order.buyer.name)),
   };
 
   for (let attempt = 0; ; attempt++) {

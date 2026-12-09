@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { defaultShipFor } from "@/lib/org-addresses";
 import { actingOrg } from "@/lib/org";
 import { completedOrderCounts, requestForViewer, requestInclude, viewerFor } from "@/lib/requests";
 import CompareMatrix from "./CompareMatrix";
@@ -26,17 +27,12 @@ export default async function ComparePage({ params }: { params: { id: string } }
   const view = requestForViewer(r, viewerFor(me, org), { blocked: false, completedOrders: counts });
   if (!view || !(view.viewer.isBuyer || view.viewer.isAdmin)) notFound();
 
-  const lastOrder = view.viewer.isBuyer ? await prisma.order.findFirst({ where: { buyerOrgId: org.orgId }, orderBy: { createdAt: "desc" } }) : null;
-  const shipDefaults = {
-    name: lastOrder?.shipName ?? "",
-    company: lastOrder?.shipCompany ?? "",
-    address: lastOrder?.shipAddress ?? "",
-    city: lastOrder?.shipCity ?? view.shipCity,
-    region: lastOrder?.shipRegion ?? view.shipRegion,
-    postal: lastOrder?.shipPostal ?? "",
-    country: lastOrder?.shipCountry ?? view.shipCountry,
-    phone: lastOrder?.shipPhone ?? "",
-  };
+  // The company's default address, else its last order's, else the request's city.
+  const shipDefaults = await defaultShipFor(prisma, view.viewer.isBuyer ? org.orgId : null, {
+    city: view.shipCity,
+    region: view.shipRegion,
+    country: view.shipCountry,
+  });
   const awardable = ["OPEN", "CLOSED", "PARTIALLY_AWARDED"].includes(view.status);
   const mayBuy = view.viewer.isAdmin || org.buyerApproved;
 

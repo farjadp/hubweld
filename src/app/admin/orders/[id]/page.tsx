@@ -46,6 +46,7 @@ export default async function AdminOrderPage({ params }: { params: { id: string 
     issuedAt: inv.issuedAt.toISOString(),
     dueAt: inv.dueAt?.toISOString() ?? null,
     notes: inv.notes,
+    bill: { name: inv.billName, taxNumber: inv.billTaxNumber, country: inv.billCountry, address: inv.billAddress },
     payments: inv.payments.map((p) => ({
       id: p.id,
       method: p.method,

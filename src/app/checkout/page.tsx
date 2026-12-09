@@ -5,6 +5,7 @@ import { getOrCreateCart } from "@/lib/cart";
 import CheckoutForm, { type CurrencyOption } from "./CheckoutForm";
 import { orderCurrencies, quoteCart } from "@/lib/order-pricing";
 import { actingOrg, AWAITING_BUYER_APPROVAL, hasScope } from "@/lib/org";
+import { listAddresses } from "@/lib/org-addresses";
 
 export const dynamic = "force-dynamic";
 
@@ -46,12 +47,16 @@ export default async function CheckoutPage() {
 
   // One priced version of the cart per enabled order currency; the buyer
   // picks one (the choice is hidden while CAD is the only one).
+  const addresses = (await listAddresses(org.orgId)).map((a) => ({
+    id: a.id, label: a.label, name: a.name, company: a.company, address: a.address, city: a.city,
+    region: a.region, postal: a.postal, country: a.country, phone: a.phone, isDefault: a.isDefault,
+  }));
   const options: CurrencyOption[] = await Promise.all((await orderCurrencies()).map((c) => quoteCart(cart.items, c)));
 
   return (
     <div>
       <h1 className="mb-6 text-3xl font-black tracking-tight">Checkout</h1>
-      <CheckoutForm defaultName={me.name} items={items} options={options} />
+      <CheckoutForm defaultName={me.name} items={items} options={options} addresses={addresses} />
     </div>
   );
 }

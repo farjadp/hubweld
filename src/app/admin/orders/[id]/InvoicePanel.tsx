@@ -33,6 +33,8 @@ export type InvoiceData = {
   issuedAt: string;
   dueAt: string | null;
   notes: string;
+  /** Who it is addressed to, as copied when issued. */
+  bill?: { name: string; taxNumber: string; country: string; address: string };
   payments: PaymentData[];
 };
 
@@ -151,6 +153,13 @@ function InvoiceCard({ invoice, shipCountry, orderCancelled }: { invoice: Invoic
         Issued {date(invoice.issuedAt)}{invoice.dueAt ? ` · due ${date(invoice.dueAt)}` : ""}
         {invoice.status !== "VOID" && <> · paid {formatCents(paid)} · outstanding {formatCents(Math.max(0, outstanding))}</>}
       </div>
+      {invoice.bill?.name && (
+        <p className="mt-1 text-xs text-slate-600">
+          Bill to {invoice.bill.name}
+          {invoice.bill.taxNumber && ` · Tax no. ${invoice.bill.taxNumber}`}
+          {invoice.bill.address ? ` · ${invoice.bill.address}` : invoice.bill.country ? ` · ${invoice.bill.country}` : ""}
+        </p>
+      )}
       {invoice.notes && <p className="mt-1 text-xs text-slate-600">{invoice.notes}</p>}
 
       {invoice.payments.length > 0 && (

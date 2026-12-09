@@ -10,7 +10,14 @@ type Item = { id: string; name: string; priceCents: number; quantity: number; im
 
 export type CurrencyOption = CartQuote;
 
-export default function CheckoutForm({ defaultName, items: listed, options }: { defaultName: string; items: Item[]; options: CurrencyOption[] }) {
+export type SavedAddress = {
+  id: string; label: string; name: string; company: string; address: string; city: string;
+  region: string; postal: string; country: string; phone: string; isDefault: boolean;
+};
+
+export default function CheckoutForm({
+  defaultName, items: listed, options, addresses = [],
+}: { defaultName: string; items: Item[]; options: CurrencyOption[]; addresses?: SavedAddress[] }) {
   const [currency, setCurrency] = useState(options[0]?.currency ?? "CAD");
   const option = options.find((o) => o.currency === currency) ?? options[0];
   // Lines in the order currency; converted lines include the FX spread.
@@ -23,10 +30,19 @@ export default function CheckoutForm({ defaultName, items: listed, options }: { 
   );
   const money = (cents: number) => formatAmount(cents, currency);
   const router = useRouter();
+  // Start from the company's default address when it has one.
+  const start = addresses.find((a) => a.isDefault) ?? addresses[0];
   const [form, setForm] = useState({
-    name: defaultName, company: "", address: "", city: "", region: "", postal: "",
-    country: "CA", phone: "", notes: "", paymentMethod: "contact" as "contact" | "net30",
+    name: start?.name ?? defaultName, company: start?.company ?? "", address: start?.address ?? "", city: start?.city ?? "",
+    region: start?.region ?? "", postal: start?.postal ?? "", country: start?.country ?? "CA", phone: start?.phone ?? "",
+    notes: "", paymentMethod: "contact" as "contact" | "net30",
   });
+  const [addressId, setAddressId] = useState(start?.id ?? "");
+  function pickAddress(id: string) {
+    setAddressId(id);
+    const a = addresses.find((x) => x.id === id);
+    if (a) setForm((f) => ({ ...f, name: a.name, company: a.company, address: a.address, city: a.city, region: a.region, postal: a.postal, country: a.country, phone: a.phone }));
+  }
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -65,6 +81,17 @@ export default function CheckoutForm({ defaultName, items: listed, options }: { 
       <form onSubmit={submit} className="card space-y-5">
         <section>
           <h3 className="mb-3 font-bold">Shipping address</h3>
+          {addresses.length > 0 && (
+            <div className="mb-3">
+              <label className="label" htmlFor="saved-address">Saved address</label>
+              <select id="saved-address" className="input" value={addressId} onChange={(e) => pickAddress(e.target.value)}>
+                {addresses.map((a) => (
+                  <option key={a.id} value={a.id}>{[a.label || a.name, a.address, a.city].filter(Boolean).join(" · ")}{a.isDefault ? " (default)" : ""}</option>
+                ))}
+                <option value="">Another address</option>
+              </select>
+            </div>
+          )}
           <div className="grid gap-3 md:grid-cols-2">
             <Field label="Full name" required value={form.name} onChange={(v) => set("name", v)} />
             <Field label="Company (optional)" value={form.company} onChange={(v) => set("company", v)} />

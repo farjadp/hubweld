@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/current-user";
 import { actingOrg, isManager } from "@/lib/org";
 import { myOrganizations, updateOrganization } from "@/lib/org-team";
 import { prisma } from "@/lib/prisma";
+import { CURRENCIES } from "@/lib/currency";
 import type { OrgDTO } from "@/lib/api-types";
 import { invalid, signInRequired, teamErrorResponse } from "./_respond";
 
@@ -27,6 +28,8 @@ export async function GET() {
     taxNumber: o.taxNumber,
     country: o.country,
     salesContactUserId: o.salesContactUserId,
+    defaultCurrency: o.defaultCurrency,
+    payoutCurrency: o.payoutCurrency,
     canManage: isManager(org),
     memberships: await myOrganizations(me.id),
   };
@@ -39,6 +42,8 @@ const patchInput = z.object({
   taxNumber: z.string().trim().max(60).optional(),
   country: z.string().trim().max(2).optional(),
   salesContactUserId: z.string().min(1).nullable().optional(),
+  defaultCurrency: z.enum(CURRENCIES).optional(),
+  payoutCurrency: z.enum(CURRENCIES).optional(),
 });
 
 /** PATCH — edit the company (owners and admins). */

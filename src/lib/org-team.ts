@@ -240,7 +240,10 @@ export async function myOrganizations(userId: string) {
 
 export async function updateOrganization(
   org: ActingOrg,
-  input: { name?: string; legalName?: string; taxNumber?: string; country?: string; salesContactUserId?: string | null }
+  input: {
+    name?: string; legalName?: string; taxNumber?: string; country?: string; salesContactUserId?: string | null;
+    defaultCurrency?: string; payoutCurrency?: string;
+  }
 ): Promise<void> {
   if (!isManager(org)) throw new TeamError(403, "Only owners and admins can edit the company.");
   if (input.salesContactUserId) {

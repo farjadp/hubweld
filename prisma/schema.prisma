@@ -298,6 +298,12 @@ model Invoice {
   issuedAt    DateTime  @default(now())
   dueAt       DateTime?
   notes       String    @default("")
+  /// Who the invoice is addressed to, copied from the buyer's company when
+  /// issued, so a later edit of the company does not change a sent invoice.
+  billName      String  @default("")
+  billTaxNumber String  @default("")
+  billCountry   String  @default("")
+  billAddress   String  @default("")
   createdAt   DateTime  @default(now())
   payments    Payment[]
 
@@ -750,6 +756,7 @@ model Organization {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
   memberships        Membership[]
+  addresses          OrgAddress[]
   invitations        Invitation[]
   products           Product[]
   supplierProfile    SupplierProfile?
@@ -933,4 +940,28 @@ model AuctionBid {
 
   @@unique([auctionId, bidderId])
   @@index([bidderId])
+}
+
+/// A saved shipping address of a company (organizations.md §8 phase 3).
+/// At most one is the default; checkout and awards start from it.
+model OrgAddress {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  label          String       @default("") // "Hamilton plant", "Head office"
+  name           String
+  company        String       @default("")
+  address        String
+  city           String
+  region         String       @default("")
+  postal         String       @default("")
+  country        String       @default("CA")
+  phone          String       @default("")
+  isDefault      Boolean      @default(false)
+  /// Also the billing address printed on invoices.
+  isBilling      Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId])
 }

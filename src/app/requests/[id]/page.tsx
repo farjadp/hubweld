@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { BadgeCheck, CalendarClock, MapPin, Truck } from "lucide-react";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { defaultShipFor } from "@/lib/org-addresses";
 import { actingOrg } from "@/lib/org";
 import { isBlockedBetween } from "@/lib/blocks";
 import { formatAmount, formatCents, formatDollars } from "@/lib/money";
@@ -57,19 +58,12 @@ export default async function RequestPage({ params }: { params: { id: string } }
 
   const mayQuote = isSupplier && supplierMayQuote(org);
 
-  const lastOrder = isBuyer
-    ? await prisma.order.findFirst({ where: { buyerOrgId: org.orgId }, orderBy: { createdAt: "desc" } })
-    : null;
-  const shipDefaults = {
-    name: lastOrder?.shipName ?? "",
-    company: lastOrder?.shipCompany ?? "",
-    address: lastOrder?.shipAddress ?? "",
-    city: lastOrder?.shipCity ?? view.shipCity,
-    region: lastOrder?.shipRegion ?? view.shipRegion,
-    postal: lastOrder?.shipPostal ?? "",
-    country: lastOrder?.shipCountry ?? view.shipCountry,
-    phone: lastOrder?.shipPhone ?? "",
-  };
+  // The company's default address, else its last order's, else the request's city.
+  const shipDefaults = await defaultShipFor(prisma, isBuyer ? org.orgId : null, {
+    city: view.shipCity,
+    region: view.shipRegion,
+    country: view.shipCountry,
+  });
 
   const comparable = view.quotes.filter((q) => q.status !== "WITHDRAWN");
   const cheapest = comparable.length > 1 ? Math.min(...comparable.map((q) => q.totalCents)) : null;

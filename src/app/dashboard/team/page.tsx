@@ -4,6 +4,9 @@ import { authOptions } from "@/lib/auth";
 import { actingOrg, isManager } from "@/lib/org";
 import { listInvitations, listMembers, myOrganizations } from "@/lib/org-team";
 import TeamManager from "./TeamManager";
+import CompanySettings from "./CompanySettings";
+import { prisma } from "@/lib/prisma";
+import { listAddresses, mayEditAddresses } from "@/lib/org-addresses";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Team" };
@@ -17,10 +20,15 @@ export default async function TeamPage() {
 
   const org = await actingOrg(me);
   const manager = isManager(org);
-  const [members, invitations, organizations] = await Promise.all([
+  const [members, invitations, organizations, company, addresses] = await Promise.all([
     listMembers(org),
     manager ? listInvitations(org) : Promise.resolve([]),
     myOrganizations(me.id),
+    prisma.organization.findUniqueOrThrow({
+      where: { id: org.orgId },
+      select: { legalName: true, taxNumber: true, country: true, defaultCurrency: true, payoutCurrency: true, salesContactUserId: true },
+    }),
+    listAddresses(org.orgId),
   ]);
 
   return (
@@ -38,6 +46,18 @@ export default async function TeamPage() {
         members={members}
         invitations={invitations}
         organizations={organizations}
+      />
+      <div className="seam my-8" aria-hidden />
+      <CompanySettings
+        company={company}
+        addresses={addresses.map((a) => ({
+          id: a.id, label: a.label, name: a.name, company: a.company, address: a.address, city: a.city,
+          region: a.region, postal: a.postal, country: a.country, phone: a.phone, isDefault: a.isDefault, isBilling: a.isBilling,
+        }))}
+        sellers={members.filter((m) => m.scopes.includes("SELL")).map((m) => ({ userId: m.userId, name: m.name }))}
+        isSupplier={org.isSupplier}
+        canManage={manager}
+        canEditAddresses={mayEditAddresses(org)}
       />
     </div>
   );
