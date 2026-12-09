@@ -7,7 +7,8 @@ import { cancelRequest, effectiveStatus } from "@/lib/requests";
 export const dynamic = "force-dynamic";
 
 /** POST — the buyer (or an admin) cancels a request; every open quote is closed with it. */
-export async function POST(_req: Request, { params }: { params: { id: string } }) {
+export async function POST(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   const r = await prisma.request.findUnique({ where: { id: params.id }, select: { id: true, buyerId: true, title: true, status: true, closesAt: true } });

@@ -14,7 +14,8 @@ export const dynamic = "force-dynamic";
  * request; a revision replaces its lines. The subtotal is computed here from
  * the lines; a total sent by the client is ignored.
  */
-export async function PUT(req: Request, { params }: { params: { id: string } }) {
+export async function PUT(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   if (me.role !== "SUPPLIER") return NextResponse.json({ error: "Only suppliers can quote." }, { status: 403 });
@@ -34,7 +35,7 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
   if (!canQuote(r)) return NextResponse.json({ error: "Request is closed" }, { status: 400 });
 
   const parsed = quoteInput.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.errors[0]?.message ?? "Invalid input" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   const q = parsed.data;
 
   const linked = q.lines.map((l) => l.productId).filter((id): id is string => !!id);

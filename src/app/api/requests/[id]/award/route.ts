@@ -14,11 +14,12 @@ export const dynamic = "force-dynamic";
  * order that runs through the normal invoice, payment and payout flow.
  * Body: { quoteId, ship: {...}, paymentMethod, notes }.
  */
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   const parsed = awardInput.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.errors[0]?.message ?? "Enter the delivery details" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Enter the delivery details" }, { status: 400 });
 
   let result;
   try {

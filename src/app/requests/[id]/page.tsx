@@ -25,7 +25,8 @@ export const dynamic = "force-dynamic";
 
 const date = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" });
 
-export default async function RequestPage({ params }: { params: { id: string } }) {
+export default async function RequestPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const session = await getServerSession(authOptions);
   const me = session?.user as { id: string; role: string } | undefined;
   if (!me) redirect(`/login?callbackUrl=/requests/${params.id}`);
