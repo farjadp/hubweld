@@ -52,10 +52,10 @@ export default function JobRow({ id, currentStatus }: { id: string; currentStatu
           Status ▾
         </button>
         {showStatus && (
-          <div className="absolute right-0 top-full z-20 mt-1 w-36 rounded-xl border border-slate-200 bg-slate-50 shadow-xl">
+          <div className="absolute end-0 top-full z-20 mt-1 w-36 rounded-xl border border-slate-200 bg-slate-50 shadow-xl">
             {STATUSES.map((s) => (
               <button key={s} onClick={() => setStatus(s)}
-                className={`w-full px-4 py-2 text-left text-xs font-bold hover:bg-slate-100 transition-colors ${currentStatus === s ? "text-amber-700" : "text-slate-600"}`}>
+                className={`w-full px-4 py-2 text-start text-xs font-bold hover:bg-slate-100 transition-colors ${currentStatus === s ? "text-amber-700" : "text-slate-600"}`}>
                 {s}
               </button>
             ))}

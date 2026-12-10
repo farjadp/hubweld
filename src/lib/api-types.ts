@@ -45,16 +45,29 @@ export type ProductSummary = {
   slug: string;
   name: string;
   brand: string;
+  /** In `currency`, the listing currency. */
   priceCents: number;
+  currency: "CAD" | "USD" | "EUR" | "AED" | "TRY";
   stock: number;
   imageUrl: string;
   featured: boolean;
+  /** Manufacturer part number, "" when none. */
+  partNumber: string;
+  condition: "NEW" | "NEW_SURPLUS" | "NEW_OPEN_BOX" | "REFURBISHED" | "USED_TESTED" | "USED" | "FOR_PARTS";
+  /** 0 = ships from stock. */
+  leadTimeDays: number;
 };
 
 export type ProductDetail = ProductSummary & {
   sku: string;
   description: string;
   status: "DRAFT" | "ACTIVE" | "ARCHIVED";
+  altPartNumbers: string[];
+  warrantyMonths: number;
+  datasheetUrl: string;
+  gtin: string;
+  weightGrams: number | null;
+  countryOfOrigin: string;
   category: { id: string; slug: string; name: string };
   supplier: { id: string; name: string; city: string | null; approved: boolean; description: string };
   related: ProductSummary[];
@@ -230,6 +243,8 @@ export type OrgDTO = {
   taxNumber: string;
   country: string;
   salesContactUserId: string | null;
+  defaultCurrency?: string;
+  payoutCurrency?: string;
   canManage: boolean;
   memberships: { id: string; name: string; kind: string; isSupplier: boolean; role: string }[];
 };

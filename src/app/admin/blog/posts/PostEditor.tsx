@@ -314,12 +314,12 @@ export default function PostEditor({
                 <div>
                   <label className="label">SEO Title</label>
                   <input className="input" value={seoTitle} onChange={(e) => setSeoTitle(e.target.value)} placeholder={title || "SEO optimized title…"} />
-                  <p className="mt-1 text-right text-xs text-slate-500">{seoTitle.length}/60</p>
+                  <p className="mt-1 text-end text-xs text-slate-500">{seoTitle.length}/60</p>
                 </div>
                 <div>
                   <label className="label">Meta Description</label>
                   <textarea className="input min-h-[72px] resize-none" value={seoDesc} onChange={(e) => setSeoDesc(e.target.value)} placeholder={excerpt || "Meta description…"} />
-                  <p className="mt-1 text-right text-xs text-slate-500">{seoDesc.length}/160</p>
+                  <p className="mt-1 text-end text-xs text-slate-500">{seoDesc.length}/160</p>
                 </div>
                 <div>
                   <label className="label">Keywords</label>
@@ -375,7 +375,7 @@ export default function PostEditor({
             {allTags.map((tag) => (
               <button key={tag.slug} type="button" onClick={() => toggleTag(tag.slug)}
                 className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${selectedTags.includes(tag.slug) ? "border-red-600/40 bg-red-600/15 text-brand" : "border-slate-200 text-slate-500 hover:text-slate-900"}`}>
-                {selectedTags.includes(tag.slug) && <X size={9} className="mr-1 inline" />}{tag.name}
+                {selectedTags.includes(tag.slug) && <X size={9} className="me-1 inline" />}{tag.name}
               </button>
             ))}
             {allTags.length === 0 && <p className="text-xs text-slate-400">No tags yet.</p>}

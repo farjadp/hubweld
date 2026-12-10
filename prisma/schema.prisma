@@ -23,6 +23,9 @@ model User {
   accessExpiresAt DateTime?
   /// The organization the user acts for on the web (mobile sends X-Org).
   activeOrgId   String?
+  /// Language for emails and notifications: "en" | "fa". Set at sign-up and
+  /// whenever the signed-in user switches language on the web.
+  locale        String   @default("en")
   createdAt     DateTime @default(now())
 
   welderProfile   WelderProfile?
@@ -47,7 +50,11 @@ model User {
   payoutsRecorded SupplierPayout[] @relation("PayoutRecorder")
   requests      Request[] @relation("BuyerRequests")
   quotes        Quote[]   @relation("SupplierQuotes")
+  auctions      Auction[]    @relation("SellerAuctions")
+  auctionBids   AuctionBid[] @relation("AuctionBids")
+  quoteMessages QuoteMessage[] @relation("QuoteMessages")
   memberships   Membership[]
+  importBatches     ImportBatch[]
 }
 
 model WelderProfile {
@@ -136,6 +143,15 @@ model SupplierProfile {
   description String   @default("")
   website     String   @default("")
   logoUrl     String   @default("")
+  /// Rich profile (shown on /suppliers/[id]). Lists are comma-separated.
+  companyType    String  @default("") // MANUFACTURER | DISTRIBUTOR | DEALER | BROKER | REPAIR
+  brands         String  @default("")
+  markets        String  @default("")
+  certifications String  @default("") // ISO 9001, CWB, …
+  yearFounded    Int?
+  employees      String  @default("") // 1-10 | 11-50 | 51-200 | 201-1000 | 1000+
+  linkedinUrl    String  @default("")
+  youtubeUrl     String  @default("")
   approved    Boolean  @default(false)
   organizationId String? @unique
   organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
@@ -158,8 +174,8 @@ model Product {
   supplierId  String
   supplier    User     @relation(fields: [supplierId], references: [id], onDelete: Cascade)
   // Owner. supplierId stays: who listed it.
-  organizationId String?
-  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   categoryId  String
   category    ProductCategory @relation(fields: [categoryId], references: [id])
   slug        String   @unique
@@ -167,7 +183,9 @@ model Product {
   brand       String   @default("")
   sku         String   @default("")
   description String   @default("")
-  priceCents  Int      // in cents, CAD (the settlement currency)
+  priceCents  Int      // in cents of `currency`
+  /// Listing currency (docs/specs/multi-currency.md): CAD | USD | EUR | AED | TRY.
+  currency    String   @default("CAD")
   stock       Int      @default(0)
   imageUrl    String   @default("")
   specsJson   String   @default("{}") // JSON string for specs
@@ -176,8 +194,31 @@ model Product {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   cartItems   CartItem[]
+  requestedIn RequestItem[] @relation("RequestedProducts")
+
+  /// Manufacturer part number as the supplier wrote it (catalogue-parts §2).
+  partNumber      String   @default("")
+  /// normalisePart(partNumber): upper-case letters and digits only. Server-computed.
+  partKey         String   @default("")
+  /// Alternative part numbers for display, "; "-separated.
+  altPartNumbers  String   @default("")
+  /// Their keys wrapped in commas (",K1,K2,") for exact and prefix matching.
+  altPartKeys     String   @default("")
+  condition       String   @default("NEW") // NEW | NEW_SURPLUS | NEW_OPEN_BOX | REFURBISHED | USED_TESTED | USED | FOR_PARTS
+  leadTimeDays    Int      @default(0) // 0 = ships from stock
+  warrantyMonths  Int      @default(0)
+  datasheetUrl    String   @default("")
+  gtin            String   @default("")
+  weightGrams     Int?
+  countryOfOrigin String   @default("") // ISO-3166 alpha-2
+  /// The import that created or last updated it.
+  importBatchId   String?
+  importBatch     ImportBatch? @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
 
   @@index([organizationId])
+  @@index([partKey])
+  @@index([importBatchId])
+  @@index([organizationId, sku])
 }
 
 model Cart {
@@ -203,8 +244,8 @@ model Order {
   id            String   @id @default(cuid())
   buyerId       String
   buyer         User     @relation(fields: [buyerId], references: [id], onDelete: Cascade)
-  buyerOrgId    String?
-  buyerOrg      Organization? @relation("BuyerOrgOrders", fields: [buyerOrgId], references: [id], onDelete: Restrict)
+  buyerOrgId    String
+  buyerOrg      Organization @relation("BuyerOrgOrders", fields: [buyerOrgId], references: [id], onDelete: Restrict)
   status        String   @default("PENDING") // PENDING | PAID | SHIPPED | COMPLETED | CANCELLED
   // How the buyer asked to settle: "contact" (we call them) or "net30"
   // (invoice on 30-day terms). The checkout form has always collected this and
@@ -235,6 +276,15 @@ model Order {
   commissionCents   Int @default(0)
   buyerPremiumBps   Int @default(0)
   buyerPremiumCents Int @default(0) // included in totalCents
+  /// Every *Cents above is in this currency (docs/specs/multi-currency.md §2).
+  currency           String @default("CAD")
+  /// Order currency per 1 CAD at creation, in millionths; 1000000 for CAD.
+  fxRateMicros       Int    @default(1000000)
+  /// FX spread on converted lines, copied from settings at creation.
+  fxSpreadBps        Int    @default(0)
+  /// Ledger values in CAD, fixed at creation.
+  totalCadCents      Int    @default(0)
+  commissionCadCents Int    @default(0)
   createdAt     DateTime @default(now())
   items         OrderItem[]
   invoices      Invoice[]
@@ -254,11 +304,18 @@ model Invoice {
   number      String    @unique // INV-2026-0001
   orderId     String
   order       Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  amountCents Int       // CAD
+  amountCents Int       // in `currency`
+  currency    String    @default("CAD") // always the order currency
   status      String    @default("ISSUED") // ISSUED | PAID | VOID
   issuedAt    DateTime  @default(now())
   dueAt       DateTime?
   notes       String    @default("")
+  /// Who the invoice is addressed to, copied from the buyer's company when
+  /// issued, so a later edit of the company does not change a sent invoice.
+  billName      String  @default("")
+  billTaxNumber String  @default("")
+  billCountry   String  @default("")
+  billAddress   String  @default("")
   createdAt   DateTime  @default(now())
   payments    Payment[]
 
@@ -275,7 +332,10 @@ model Payment {
   invoiceId       String
   invoice         Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   method          String   // EXCHANGE | BANK_TRANSFER | CARD | CASH | OTHER
-  amountCents     Int      // CAD credited
+  amountCents     Int      // credited, in the invoice currency
+  currency        String   @default("CAD")
+  /// What reached HubWeld's CAD account, when known.
+  cadCreditedCents Int?
   paidAt          DateTime
   exchangeName    String   @default("")
   exchangeBranch  String   @default("")
@@ -301,10 +361,15 @@ model OrderItem {
   productId    String?
   supplierId   String
   supplier     User     @relation("SupplierItems", fields: [supplierId], references: [id])
-  supplierOrgId String?
-  supplierOrg   Organization? @relation("SupplierOrgItems", fields: [supplierOrgId], references: [id], onDelete: Restrict)
+  supplierOrgId String
+  supplierOrg   Organization @relation("SupplierOrgItems", fields: [supplierOrgId], references: [id], onDelete: Restrict)
   nameSnapshot String
   priceCents   Int
+  /// The seller's own unit price and currency: the basis of its payout.
+  listCurrency     String @default("CAD")
+  listPriceCents   Int    @default(0)
+  /// List currency per 1 CAD at creation, in millionths.
+  listFxRateMicros Int    @default(1000000)
   quantity     Int
   status       String   @default("PENDING") // PENDING | FULFILLED | CANCELLED
   // When the supplier marked it shipped; starts the payout clock.
@@ -322,13 +387,17 @@ model SupplierPayout {
   order           Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
   supplierId      String
   supplier        User      @relation("SupplierPayouts", fields: [supplierId], references: [id], onDelete: Restrict)
-  supplierOrgId   String?
-  supplierOrg     Organization? @relation("SupplierOrgPayouts", fields: [supplierOrgId], references: [id], onDelete: Restrict)
+  supplierOrgId   String
+  supplierOrg     Organization @relation("SupplierOrgPayouts", fields: [supplierOrgId], references: [id], onDelete: Restrict)
   goodsCents      Int       // the supplier's live (not cancelled) lines
   freightCents    Int       @default(0) // freight the supplier priced and ships
   grossCents      Int       // goods + freight
   commissionCents Int       @default(0)
   netCents        Int       // gross - commission: what HubWeld sends
+  /// The supplier organization's payout currency at order creation; amounts above are in it.
+  currency        String    @default("CAD")
+  /// Payout currency per 1 CAD at creation, in millionths.
+  fxRateMicros    Int       @default(1000000)
   status          String    @default("ON_HOLD") // ON_HOLD | DUE | PAID | CANCELLED
   dueAt           DateTime?
   paidAt          DateTime?
@@ -340,7 +409,8 @@ model SupplierPayout {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  @@unique([orderId, supplierId])
+  /// One payout per supplier organization per order (migration B).
+  @@unique([orderId, supplierOrgId])
   @@index([status, dueAt])
   @@index([supplierId])
   @@index([supplierOrgId])
@@ -504,8 +574,8 @@ model Request {
   id                 String    @id @default(cuid())
   buyerId            String
   buyer              User      @relation("BuyerRequests", fields: [buyerId], references: [id], onDelete: Cascade)
-  buyerOrgId         String?
-  buyerOrg           Organization? @relation("BuyerOrgRequests", fields: [buyerOrgId], references: [id], onDelete: Restrict)
+  buyerOrgId         String
+  buyerOrg           Organization @relation("BuyerOrgRequests", fields: [buyerOrgId], references: [id], onDelete: Restrict)
   title              String
   description        String    @default("")
   neededBy           DateTime? // a wish, not a promise
@@ -519,13 +589,20 @@ model Request {
   photosJson         String    @default("[]")
   closesAt           DateTime
   extended           Boolean   @default(false) // closesAt may be pushed back once
-  status             String    @default("OPEN") // OPEN | CLOSED | AWARDED | CANCELLED
+  status             String    @default("OPEN") // OPEN | PARTIALLY_AWARDED | CLOSED | AWARDED | CANCELLED
+  /// RQ-2026-0001; null only on rows created before sourcing v2.1 and not yet backfilled.
+  number             String?   @unique
+  /// OPEN: every approved supplier. INVITED: only the invited organizations, until openToAllAfter.
+  visibility         String    @default("OPEN")
+  openToAllAfter     DateTime?
+  origin             String    @default("FORM") // FORM | PRODUCT | CART | BOM
   awardedQuoteId     String?   @unique
   orderId            String?   @unique
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
   items              RequestItem[]
   quotes             Quote[]
+  invites            RequestInvite[]
 
   @@index([status, closesAt])
   @@index([buyerId])
@@ -542,7 +619,41 @@ model RequestItem {
   quantity    Int
   conditions  String      @default("NEW") // CSV of accepted: NEW | REFURBISHED | USED
   sortOrder   Int         @default(0)
-  quoteLines  QuoteLine[]
+  /// normalisePart(partNumber), for matching against the catalogue.
+  partKey     String      @default("")
+  /// The listed product this line asks about (product page, cart, BOM match).
+  productId   String?
+  product     Product?    @relation("RequestedProducts", fields: [productId], references: [id], onDelete: SetNull)
+  quoteLines  QuoteLine[] @relation("ItemQuoteLines")
+  /// The quote line this item was awarded to (sourcing v2.3). Unique, and set
+  /// with a conditional update, so two awards of one line cannot both win.
+  awardedQuoteLineId String?    @unique
+  awardedQuoteLine   QuoteLine? @relation("AwardedLine", fields: [awardedQuoteLineId], references: [id], onDelete: SetNull)
+
+  @@index([partKey])
+}
+
+/// An organization asked to quote on an INVITED request.
+model RequestInvite {
+  id            String       @id @default(cuid())
+  requestId     String
+  request       Request      @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  supplierOrgId String
+  supplierOrg   Organization @relation("RequestInvites", fields: [supplierOrgId], references: [id], onDelete: Cascade)
+  status        String       @default("INVITED") // INVITED | VIEWED | QUOTED | DECLINED
+  declineReason String       @default("") // NO_STOCK | PRICE | LEAD_TIME | NOT_OUR_LINE | OTHER
+  declineNote   String       @default("")
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@unique([requestId, supplierOrgId])
+  @@index([supplierOrgId, status])
+}
+
+/// Named counters for human-readable numbers (RQ-2026-0001).
+model Sequence {
+  key   String @id
+  value Int    @default(0)
 }
 
 model Quote {
@@ -552,19 +663,27 @@ model Quote {
   supplierId    String
   supplier      User        @relation("SupplierQuotes", fields: [supplierId], references: [id], onDelete: Cascade)
   // One quote per supplier organization; supplierId is who last submitted it.
-  supplierOrgId String?
-  supplierOrg   Organization? @relation("SupplierOrgQuotes", fields: [supplierOrgId], references: [id], onDelete: Restrict)
-  shippingCents Int         @default(0) // the supplier's freight price, CAD
+  supplierOrgId String
+  supplierOrg   Organization @relation("SupplierOrgQuotes", fields: [supplierOrgId], references: [id], onDelete: Restrict)
+  shippingCents Int         @default(0) // the supplier's freight price, in `currency`
+  currency      String      @default("CAD")
   leadTimeDays  Int
   validUntil    DateTime
   note          String      @default("")
   status        String      @default("SUBMITTED") // SUBMITTED | WITHDRAWN | ACCEPTED | REJECTED
   subtotalCents Int         // computed on the server from the lines, never sent by the client
+  /// May the buyer award only some lines? (sourcing v2.3)
+  allowPartial  Boolean     @default(true)
+  /// 1 on the first submit; each change after it snapshots the old one into QuoteRevision.
+  revision      Int         @default(1)
+  revisionRequestedAt DateTime?
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
   lines         QuoteLine[]
+  revisions     QuoteRevision[]
+  messages      QuoteMessage[]
 
-  @@unique([requestId, supplierId])
+  /// One quote per supplier organization per request (migration B).
   @@unique([requestId, supplierOrgId])
   @@index([supplierId])
 }
@@ -574,7 +693,7 @@ model QuoteLine {
   quoteId        String
   quote          Quote       @relation(fields: [quoteId], references: [id], onDelete: Cascade)
   requestItemId  String
-  requestItem    RequestItem @relation(fields: [requestItemId], references: [id], onDelete: Cascade)
+  requestItem    RequestItem @relation("ItemQuoteLines", fields: [requestItemId], references: [id], onDelete: Cascade)
   quantity       Int         // may be less than asked
   unitPriceCents Int
   condition      String      @default("NEW")
@@ -582,8 +701,40 @@ model QuoteLine {
   partNumber     String      @default("")
   isSubstitute   Boolean     @default(false)
   productId      String?     // when quoting something already in the supplier's catalogue
+  /// Per line since v2.3; null means the quote's leadTimeDays.
+  leadTimeDays   Int?
+  countryOfOrigin String     @default("")
+  awarded        Boolean     @default(false)
+  awardedFor     RequestItem? @relation("AwardedLine")
 
   @@unique([quoteId, requestItemId])
+}
+
+/// A quote as it was before each change after the first submit (sourcing v2.3).
+model QuoteRevision {
+  id        String   @id @default(cuid())
+  quoteId   String
+  quote     Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  revision  Int
+  snapshot  String   // JSON: currency, shipping, lead time, subtotal, lines
+  createdAt DateTime @default(now())
+
+  @@unique([quoteId, revision])
+}
+
+/// A short thread between the buyer and one supplier about one quote.
+model QuoteMessage {
+  id         String   @id @default(cuid())
+  quoteId    String
+  quote      Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  fromUserId String
+  fromUser   User     @relation("QuoteMessages", fields: [fromUserId], references: [id], onDelete: Cascade)
+  /// BUYER or SUPPLIER: which side wrote it.
+  side       String
+  body       String
+  createdAt  DateTime @default(now())
+
+  @@index([quoteId, createdAt])
 }
 
 // ============ Organizations ============
@@ -617,6 +768,7 @@ model Organization {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
   memberships        Membership[]
+  addresses          OrgAddress[]
   invitations        Invitation[]
   products           Product[]
   supplierProfile    SupplierProfile?
@@ -625,6 +777,10 @@ model Organization {
   payouts            SupplierPayout[] @relation("SupplierOrgPayouts")
   requests           Request[]        @relation("BuyerOrgRequests")
   quotes             Quote[]          @relation("SupplierOrgQuotes")
+  requestInvites     RequestInvite[]  @relation("RequestInvites")
+  auctions           Auction[]        @relation("SellerOrgAuctions")
+  auctionBids        AuctionBid[]     @relation("BidderOrgAuctionBids")
+  importBatches      ImportBatch[]
 }
 
 model Membership {
@@ -655,6 +811,169 @@ model Invitation {
   acceptedAt     DateTime?
   revokedAt      DateTime?
   createdAt      DateTime     @default(now())
+
+  @@index([organizationId])
+}
+
+/// One inventory upload (docs/specs/catalogue-parts.md §3): PREVIEW until the
+/// supplier applies it. The file is kept privately (fileName under the import
+/// directory, never served) so a changed mapping can be previewed again.
+model ImportBatch {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  uploadedById   String
+  uploadedBy     User         @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  fileName       String
+  originalName   String       @default("")
+  status         String       @default("PREVIEW") // PREVIEW | APPLYING | APPLIED | FAILED | DISCARDED
+  mappingJson    String       @default("{}")
+  totalRows      Int          @default(0)
+  createdCount   Int          @default(0)
+  updatedCount   Int          @default(0)
+  unchangedCount Int          @default(0)
+  failedCount    Int          @default(0)
+  /// [{row, column, message}], capped at 1,000 entries.
+  errorsJson     String       @default("[]")
+  zeroMissing    Boolean      @default(false)
+  zeroedCount    Int          @default(0)
+  createdAt      DateTime     @default(now())
+  appliedAt      DateTime?
+  products       Product[]
+
+  @@index([organizationId, createdAt])
+}
+
+/// Daily exchange rates: units of `currency` per 1 CAD (docs/specs/multi-currency.md §4).
+model FxRate {
+  id         String   @id @default(cuid())
+  currency   String
+  rateMicros Int
+  source     String
+  asOf       DateTime
+  createdAt  DateTime @default(now())
+
+  @@unique([currency, asOf])
+}
+
+/// Business settings ops edits in /admin/settings (multi-currency.md §5).
+model AppSetting {
+  key         String   @id
+  valueJson   String
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}
+
+model AppSettingChange {
+  id          String   @id @default(cuid())
+  key         String
+  beforeJson  String
+  afterJson   String
+  changedById String
+  createdAt   DateTime @default(now())
+
+  @@index([key, createdAt])
+}
+
+// Surplus auction: sealed-bid stock lots (docs/specs/surplus-auction.md).
+model Auction {
+  id              String    @id @default(cuid())
+  sellerId        String
+  seller          User      @relation("SellerAuctions", fields: [sellerId], references: [id], onDelete: Cascade)
+  sellerOrgId     String
+  sellerOrg       Organization @relation("SellerOrgAuctions", fields: [sellerOrgId], references: [id], onDelete: Restrict)
+  title           String
+  description     String    @default("")
+  location        String                       // pickup city, e.g. "Hamilton, ON"
+  shipRegion      String    @default("")       // province code the lot ships from
+  shippingTerms   String    @default("PICKUP") // PICKUP | SELLER_SHIPS | BUYER_ARRANGES
+  photosJson      String    @default("[]")
+  stockFileUrl    String    @default("")
+  /// Lots are priced and bid in CAD in v1.
+  currency        String    @default("CAD")
+  openingBidCents Int                          // public minimum
+  reserveCents    Int?                         // hidden from bidders; null = none
+  opensAt         DateTime  @default(now())
+  closesAt        DateTime
+  awardDeadline   DateTime                     // closesAt + 5 days
+  status          String    @default("LIVE")   // LIVE | CLOSED | AWARDED | UNSOLD | CANCELLED
+  softCloseCount  Int       @default(0)        // extensions from late bids, max 6
+  extendedAt      DateTime?                    // the seller's one extension
+  cancelReason    String    @default("")
+  /// Set once reserved catalogue stock has gone back; makes the restore idempotent.
+  stockRestoredAt DateTime?
+  winningBidId    String?   @unique
+  orderId         String?   @unique
+  lastBidNoticeAt DateTime?
+  closeNoticeAt   DateTime?
+  reminder24At    DateTime?
+  reminder1At     DateTime?
+  deadlineNoticeAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  items           AuctionItem[]
+  bids            AuctionBid[]
+
+  @@index([status, closesAt])
+  @@index([sellerOrgId])
+}
+
+model AuctionItem {
+  id                  String  @id @default(cuid())
+  auctionId           String
+  auction             Auction @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+  description         String
+  manufacturer        String  @default("")
+  partNumber          String  @default("")
+  quantity            Int
+  condition           String  @default("NEW_SURPLUS") // NEW_SEALED | NEW_SURPLUS | NEW_OPEN_BOX | REFURBISHED | USED_TESTED | USED | FOR_PARTS
+  productionYear      Int?
+  estMarketValueCents Int?
+  /// When set, these units are reserved out of catalogue stock while the lot runs.
+  productId           String?
+  sortOrder           Int     @default(0)
+
+  @@index([auctionId])
+}
+
+model AuctionBid {
+  id          String   @id @default(cuid())
+  auctionId   String
+  auction     Auction  @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+  bidderId    String
+  bidder      User     @relation("AuctionBids", fields: [bidderId], references: [id], onDelete: Cascade)
+  bidderOrgId String
+  bidderOrg   Organization @relation("BidderOrgAuctionBids", fields: [bidderOrgId], references: [id], onDelete: Restrict)
+  amountCents Int      // whole lot, CAD, before premium, tax and shipping
+  note        String   @default("")
+  status      String   @default("ACTIVE") // ACTIVE | WITHDRAWN | WON | LOST
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([auctionId, bidderId])
+  @@index([bidderId])
+}
+
+/// A saved shipping address of a company (organizations.md §8 phase 3).
+/// At most one is the default; checkout and awards start from it.
+model OrgAddress {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  label          String       @default("") // "Hamilton plant", "Head office"
+  name           String
+  company        String       @default("")
+  address        String
+  city           String
+  region         String       @default("")
+  postal         String       @default("")
+  country        String       @default("CA")
+  phone          String       @default("")
+  isDefault      Boolean      @default(false)
+  /// Also the billing address printed on invoices.
+  isBilling      Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
 
   @@index([organizationId])
 }

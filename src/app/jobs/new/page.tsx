@@ -1,9 +1,12 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useLocale } from "@/lib/i18n/client";
+import { localizeError } from "@/lib/i18n/errors";
 
 export default function NewJobPage() {
   const router = useRouter();
+  const locale = useLocale();
   const [form, setForm] = useState({ title: "", description: "", city: "", category: "mobile", budget: "" });
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -15,7 +18,7 @@ export default function NewJobPage() {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...form, budget: form.budget ? Number(form.budget) : null }),
     });
-    if (!res.ok) { const d = await res.json().catch(() => ({})); setErr(d.error || "Failed to post job"); setLoading(false); return; }
+    if (!res.ok) { const d = await res.json().catch(() => ({})); setErr(d.error ? localizeError(d.error, locale) : "Failed to post job"); setLoading(false); return; }
     const data = await res.json();
     router.push(`/jobs/${data.id}`);
   }

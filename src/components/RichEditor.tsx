@@ -127,7 +127,7 @@ export default function RichEditor({
       </div>
 
       {/* Footer */}
-      <div className="border-t border-slate-200 px-5 py-2 text-right text-xs text-slate-300">
+      <div className="border-t border-slate-200 px-5 py-2 text-end text-xs text-slate-300">
         {wc} words
       </div>
     </div>

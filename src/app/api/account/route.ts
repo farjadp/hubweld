@@ -9,6 +9,7 @@ import { deleteUpload } from "@/lib/uploads";
 import { closeOrganizationsOf, deletionProblem } from "@/lib/org-team";
 import { parseGallery } from "@/lib/api-dto";
 import { notifyBidsClosed } from "@/lib/jobs";
+import { profileData, supplierProfileInput } from "@/lib/supplier-profile";
 
 /**
  * Account self-service for every signed-in role.
@@ -25,6 +26,7 @@ const schema = z
     businessName: z.string().max(160).optional(),
     description: z.string().max(2000).optional(),
     website: z.string().max(300).optional(),
+    profile: supplierProfileInput.optional(),
     currentPassword: z.string().optional(),
     newPassword: z.string().min(PASSWORD_MIN, `New password must be at least ${PASSWORD_MIN} characters`).max(PASSWORD_MAX).optional(),
   })
@@ -61,7 +63,8 @@ export async function PATCH(req: Request) {
   await prisma.user.update({ where: { id: me.id }, data });
 
   // Suppliers own their storefront details; approval stays an admin decision.
-  if (user.role === "SUPPLIER" && (d.businessName !== undefined || d.description !== undefined || d.website !== undefined)) {
+  if (user.role === "SUPPLIER" && (d.businessName !== undefined || d.description !== undefined || d.website !== undefined || d.profile)) {
+    const rich = d.profile ? profileData(d.profile) : {};
     await prisma.supplierProfile.upsert({
       where: { userId: me.id },
       create: {
@@ -69,11 +72,13 @@ export async function PATCH(req: Request) {
         businessName: d.businessName ?? user.name,
         description: d.description ?? "",
         website: d.website ?? "",
+        ...rich,
       },
       update: {
         ...(d.businessName !== undefined ? { businessName: d.businessName } : {}),
         ...(d.description !== undefined ? { description: d.description } : {}),
         ...(d.website !== undefined ? { website: d.website } : {}),
+        ...rich,
       },
     });
   }
@@ -147,10 +152,8 @@ export async function DELETE(req: Request) {
       where: { userId: me.id },
       data: { businessName: "Deleted supplier", description: "", website: "", logoUrl: "", approved: false },
     }),
-    // Off the shelves, but kept so past order lines still point somewhere.
-    // Products belong to the organization now: a member leaving a company does
-    // not take the company's catalogue down (closeOrganizationsOf, below).
-    prisma.product.updateMany({ where: { supplierId: me.id, organizationId: null }, data: { status: "ARCHIVED", featured: false } }),
+    // Products belong to organizations: closeOrganizationsOf (below) archives
+    // those of organizations left with nobody, and a company keeps its own.
     // Nobody is left to award open jobs or to do the work for pending bids.
     // Bids first: the filter relies on the jobs still being OPEN.
     prisma.bid.updateMany({ where: { status: "PENDING", job: { customerId: me.id, status: "OPEN" } }, data: { status: "REJECTED" } }),

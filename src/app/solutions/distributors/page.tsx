@@ -132,7 +132,7 @@ export default function DistributorsPage() {
                 Sell your surplus, non-rotating stock and connect with new partners globally.
               </p>
               <Link href="/register" className="btn-primary mt-7 inline-flex">
-                Get Started <ArrowRight size={18} />
+                Get Started <ArrowRight className="rtl:-scale-x-100" size={18} />
               </Link>
             </div>
           </div>
@@ -170,7 +170,7 @@ export default function DistributorsPage() {
                 href={cta.href}
                 className="mt-2 inline-flex w-fit items-center gap-2 text-sm font-bold text-brand transition-colors hover:text-brand-light"
               >
-                {cta.label} <ArrowRight size={15} />
+                {cta.label} <ArrowRight className="rtl:-scale-x-100" size={15} />
               </Link>
             </div>
           </section>
@@ -193,7 +193,7 @@ export default function DistributorsPage() {
               <h2 className="text-2xl font-black text-slate-900 md:text-4xl">Ready to grow your distribution business?</h2>
               <p className="mt-2 text-slate-600">Join hundreds of distributors already on the HubWeld network.</p>
               <div className="mt-5 flex flex-wrap justify-center gap-3">
-                <Link href="/register" className="btn-primary">Create Account <ArrowRight size={16} /></Link>
+                <Link href="/register" className="btn-primary">Create Account <ArrowRight className="rtl:-scale-x-100" size={16} /></Link>
                 <Link href="/shop" className="btn-secondary">Browse Parts</Link>
               </div>
             </div>

@@ -14,7 +14,7 @@ export const metadata = {
  * work agreed between customers and welders. Change them when that changes.
  */
 
-const ul = "list-disc space-y-1.5 pl-5";
+const ul = "list-disc space-y-1.5 ps-5";
 const a = "text-brand underline underline-offset-2";
 
 const sections: LegalSection[] = [

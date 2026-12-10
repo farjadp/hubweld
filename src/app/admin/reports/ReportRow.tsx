@@ -50,7 +50,7 @@ export default function ReportRow({ report }: { report: ReportRowData }) {
         <span className="rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">{report.targetType}</span>
         <span className="font-bold text-slate-900">{report.reason}</span>
         <span className="text-slate-400">· {new Date(report.createdAt).toLocaleString("en-CA")}</span>
-        <span className={`ml-auto text-xs font-bold ${open ? "text-brand" : "text-slate-500"}`}>{report.status}</span>
+        <span className={`ms-auto text-xs font-bold ${open ? "text-brand" : "text-slate-500"}`}>{report.status}</span>
       </div>
       <p className="mt-2 text-sm text-slate-700">
         Against <strong>{report.owner?.name ?? "deleted content"}</strong>

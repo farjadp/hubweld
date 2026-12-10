@@ -28,6 +28,14 @@ export const LIMITS = {
   quote: { limit: 30, windowMs: 60 * 60_000 },
   /** Team invitations per organization. */
   invite: { limit: 20, windowMs: 24 * 60 * 60_000 },
+  /** Inventory file uploads per organization (catalogue-parts §3). */
+  inventoryImport: { limit: 10, windowMs: 60 * 60_000 },
+  /** Quote messages per user (sourcing-v2 §6). */
+  quoteMessage: { limit: 60, windowMs: 60 * 60_000 },
+  /** Auction bid placements, raises and withdrawals per user (surplus-auction §6). */
+  auctionBid: { limit: 60, windowMs: 60 * 60_000 },
+  /** Lots listed per seller organization. */
+  auctionCreate: { limit: 20, windowMs: 24 * 60 * 60_000 },
 } satisfies Record<string, Limit>;
 
 export type LimitResult = { ok: boolean; retryAfterSec: number };

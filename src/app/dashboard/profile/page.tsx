@@ -3,6 +3,8 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import ProfileForm from "./ProfileForm";
+import { getT } from "@/lib/i18n/server";
+import { welderProfile } from "@/lib/i18n/messages/dashboard";
 
 export const dynamic = "force-dynamic";
 
@@ -22,10 +24,11 @@ export default async function ProfilePage() {
   if (me.role !== "WELDER") redirect("/dashboard");
   const profile = await prisma.welderProfile.findUnique({ where: { userId: me.id } });
   const approved = profile?.approved ?? false;
+  const t = await getT(welderProfile);
   return (
     <div className="mx-auto max-w-2xl">
-      <h1 className="mb-2 text-3xl font-black tracking-tight">Welder profile</h1>
-      <p className="mb-4 text-slate-600">Help customers find you. Verified profiles appear higher in the directory.</p>
+      <h1 className="mb-2 text-3xl font-black tracking-tight">{t("title")}</h1>
+      <p className="mb-4 text-slate-600">{t("intro")}</p>
 
       {/* A welder previously had no way to tell whether they were verified. */}
       <div
@@ -37,14 +40,11 @@ export default async function ProfilePage() {
       >
         {approved ? (
           <>
-            <strong>Verified.</strong> Your profile carries the verified badge and is ranked above unverified
-            welders in the directory.
+            <strong>{t("verified")}</strong> {t("verifiedBody")}
           </>
         ) : (
           <>
-            <strong>Not yet verified.</strong> You still appear in the directory and can bid on jobs. Complete
-            your profile — certifications, service area and a resume carry the most weight — then contact an
-            admin to request verification.
+            <strong>{t("notVerified")}</strong> {t("notVerifiedBody")}
           </>
         )}
       </div>

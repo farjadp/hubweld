@@ -2,6 +2,61 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.4.0] - 2026-12-09
+
+Release 2 of 2 for the web batch. Requires the organizations backfill and the
+two pre-flight queries on production first (`docs/runbooks/organizations-migration-b.md`);
+without them migration B stops the deploy (P3018) before changing anything.
+
+### Added
+- **Catalogue parts**: part number, alternative part numbers, condition and
+  part details on products; search by part number ranks above text hits.
+- **Inventory import** from .xlsx or .csv: column mapping (remembered per
+  organization), per-row preview, apply in chunks of 200. Formulas are never
+  evaluated; CSV exports guard against formula injection.
+- **Multi-currency**: listings and quotes in CAD, USD, EUR, AED or TRY; orders
+  priced in an enabled currency at a frozen rate with an FX spread and a CAD
+  ledger total; suppliers paid in their payout currency; daily FX refresh
+  (cron + admin button); stale rates refuse the order. CAD received is
+  recorded on invoices in another currency.
+- **Sourcing v2.1–2.3**: request numbers (`RQ-YYYY-NNNN`), invited requests
+  (visible only to invited organizations until they open to all), quote
+  requests from the product page and cart, BOM paste/upload with catalogue
+  matching (up to 200 lines), split award by line across suppliers, quote
+  revisions, buyer/supplier message thread, compare matrix.
+- **Surplus auction**: lots of up to 200 items, sealed bids, hidden reserve,
+  soft close, one award per lot into a PENDING order; `auction-cron` workflow.
+- **Company settings (organizations phase 3)**: address book with default and
+  billing address, company details, invoices copy the buyer's billing identity.
+- **Supplier profile**: richer storefront fields and a public `/suppliers/[id]`
+  page for verified suppliers.
+- **Persian and RTL (i18n phases 1–2)**: en/fa from a cookie, Vazirmatn font,
+  logical (RTL-safe) layout, Persian screens for buyer, sourcing, dashboard and
+  auctions; web API errors translated on display; transactional e-mails in the
+  recipient's language (`User.locale`).
+
+### Changed
+- **Organizations migration B**: owner organization required on products,
+  orders, order lines, payouts, requests and quotes; payouts are one row per
+  supplier organization per order. `prisma/backfill-organizations.ts` is
+  removed (nothing can be left without an owner).
+- The whole stack ported to Next 15 / zod 4.
+
+### Database
+Ten migrations, applied on boot in this order:
+`20261211000000_org_owner_required` (migration B, guarded; runbook),
+`20261212000000_product_part_fields`, `20261213000000_inventory_import`,
+`20261214000000_multi_currency` (backfills CAD amounts),
+`20261215000000_sourcing_invited` (numbers existing requests),
+`20261216000000_surplus_auction`, `20261217000000_sourcing_line_award`,
+`20261218000000_org_company_settings`, `20261219000000_supplier_profile`,
+`20261220000000_user_locale`. No `DROP TABLE` / `DROP COLUMN`.
+
+### Environment
+Optional, with defaults: `FX_PROVIDER_URL`, `FX_RATE_AED`, `FX_RATE_TRY`,
+`IMPORT_DIR`. GitHub Actions `auction-cron.yml` and the fx-rates step in
+`hourly-cron.yml` use the existing `PRODUCTION_DOMAIN` and `CRON_SECRET`.
+
 ## [0.3.0] - 2026-12-09
 
 Release 1 of 2 for the web batch. v0.4.0 (migration B and the features built on

@@ -5,6 +5,8 @@ import { actingOrg, SCOPES } from "@/lib/org";
 import { createInvitation, listInvitations } from "@/lib/org-team";
 import { consume, LIMITS, tooManyMessage } from "@/lib/rate-limit";
 import { sendInvitationEmail } from "@/lib/org-emails";
+import { asLocale } from "@/lib/email-templates";
+import { prisma } from "@/lib/prisma";
 import { invalid, signInRequired, teamErrorResponse } from "../_respond";
 
 export const dynamic = "force-dynamic";
@@ -39,7 +41,16 @@ export async function POST(req: Request) {
 
   try {
     const inv = await createInvitation(org, parsed.data);
-    await sendInvitationEmail({ to: parsed.data.email, token: inv.token, organizationName: org.name, inviterName: me.name, expiresAt: inv.expiresAt });
+    // The invitee may have no account yet, so the email follows the inviter's language.
+    const inviter = await prisma.user.findUnique({ where: { id: me.id }, select: { locale: true } });
+    await sendInvitationEmail({
+      to: parsed.data.email,
+      token: inv.token,
+      organizationName: org.name,
+      inviterName: me.name,
+      expiresAt: inv.expiresAt,
+      locale: asLocale(inviter?.locale),
+    });
     return NextResponse.json({ id: inv.id, expiresAt: inv.expiresAt.toISOString() });
   } catch (e) {
     return teamErrorResponse(e);

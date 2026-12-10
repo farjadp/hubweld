@@ -5,9 +5,14 @@ import { buysFor } from "@/lib/org";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { formatCents } from "@/lib/money";
+import { formatBps } from "@/lib/commission";
 import ConfirmReceiptButton from "./ConfirmReceiptButton";
 import CancelOrderButton from "./CancelOrderButton";
-import { PAYMENT_METHOD_LABEL, type PaymentMethod } from "@/lib/invoices";
+import ConfirmDetailsForm from "./ConfirmDetailsForm";
+import { getT, getLocale } from "@/lib/i18n/server";
+import { orders as ordersMsgs, orderStatus, paymentMethod } from "@/lib/i18n/messages/orders";
+import { common } from "@/lib/i18n/messages/common";
+import { formatDate } from "@/lib/i18n/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +21,9 @@ export default async function OrderDetailPage(props: { params: Promise<{ id: str
   const session = await getServerSession(authOptions);
   if (!session) redirect(`/login?callbackUrl=/orders/${params.id}`);
   const me = session.user;
+  const locale = await getLocale();
+  const t = await getT(ordersMsgs, locale);
+  const tc = await getT(common, locale);
   const order = await prisma.order.findUnique({
     where: { id: params.id },
     include: {
@@ -33,24 +41,31 @@ export default async function OrderDetailPage(props: { params: Promise<{ id: str
     <div>
       {searchParams.success && (
         <div className="card mb-6 border-amber-500/40 bg-amber-50">
-          <h2 className="font-display text-xl font-bold uppercase tracking-wide text-amber-900">Order request received</h2>
+          <h2 className="font-display text-xl font-bold uppercase tracking-wide text-amber-900">{t("receivedTitle")}</h2>
           <p className="mt-1.5 text-sm leading-relaxed text-amber-900/90">
-            Your order is recorded and reserved, and a confirmation is on its way to your inbox.
-            Card payments are temporarily unavailable while we reconnect our gateway, so
-            <strong> nothing has been charged</strong> — our team will contact you shortly to confirm the
-            order and arrange payment.
+            {t("receivedBefore")} <strong>{t("receivedStrong")}</strong>{t("receivedAfter")}
           </p>
         </div>
       )}
 
-      <Link href="/orders" className="text-sm text-slate-500 hover:text-slate-900">← All orders</Link>
+      <Link href="/orders" className="text-sm text-slate-500 hover:text-slate-900"><span className="inline-block rtl:-scale-x-100">←</span> {t("allOrders")}</Link>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-black tracking-tight">Order #{order.id.slice(-8).toUpperCase()}</h1>
-          <p className="text-sm text-slate-600">Placed {new Date(order.createdAt).toLocaleString()}</p>
+          <h1 className="text-3xl font-black tracking-tight">{t("orderNo", { no: order.id.slice(-8).toUpperCase() })}</h1>
+          <p className="text-sm text-slate-600">{t("placedAt", { date: formatDate(order.createdAt, locale, { dateStyle: "medium", timeStyle: "short" }) })}</p>
         </div>
-        <span className="badge bg-slate-100">{order.status}</span>
+        <span className="badge bg-slate-100">{orderStatus(order.status, t)}</span>
       </div>
+
+      {isBuyer && order.source === "AUCTION" && !order.buyerConfirmedAt && order.status === "PENDING" && (
+        <ConfirmDetailsForm
+          orderId={order.id}
+          initial={{
+            name: order.shipName, company: order.shipCompany, address: order.shipAddress === "To be confirmed" ? "" : order.shipAddress,
+            city: order.shipCity, region: order.shipRegion, postal: order.shipPostal, country: order.shipCountry, phone: order.shipPhone,
+          }}
+        />
+      )}
 
       <div className="mt-8 grid gap-6 md:grid-cols-[1fr_320px]">
         <ul className="grid gap-3">
@@ -58,22 +73,28 @@ export default async function OrderDetailPage(props: { params: Promise<{ id: str
             <li key={it.id} className="card flex items-center justify-between gap-4">
               <div>
                 <div className="font-bold">{it.nameSnapshot}</div>
-                <div className="text-xs text-slate-600">From {it.supplier.supplierProfile?.businessName || it.supplier.name} · Qty {it.quantity}</div>
-                <div className="text-xs text-slate-500">{it.status}</div>
+                <div className="text-xs text-slate-600">{t("fromQty", { supplier: it.supplier.supplierProfile?.businessName || it.supplier.name, n: it.quantity })}</div>
+                <div className="text-xs text-slate-500">{orderStatus(it.status, t)}</div>
               </div>
               <div className="font-black">{formatCents(it.priceCents * it.quantity)}</div>
             </li>
           ))}
         </ul>
         <aside className="card h-fit space-y-2 text-sm">
-          <h3 className="mb-2 font-bold">Summary</h3>
-          <Row label="Subtotal" value={formatCents(order.subtotalCents)} />
-          <Row label="Shipping" value={formatCents(order.shippingCents)} />
-          <Row label="Tax" value={formatCents(order.taxCents)} />
+          <h3 className="mb-2 font-bold">{t("summary")}</h3>
+          <Row label={tc("subtotal")} value={formatCents(order.subtotalCents)} />
+          {order.buyerPremiumCents > 0 && (
+            <Row label={t("buyerPremium", { rate: formatBps(order.buyerPremiumBps) })} value={formatCents(order.buyerPremiumCents)} />
+          )}
+          <Row label={t("shipping")} value={formatCents(order.shippingCents)} />
+          <Row label={t("tax")} value={formatCents(order.taxCents)} />
+          {order.source === "AUCTION" && !order.buyerConfirmedAt && order.status === "PENDING" && (
+            <p className="rounded-sm bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-900">{t("awaitingDetails")}</p>
+          )}
           <div className="my-2 h-px bg-slate-100" />
-          <Row label="Total" value={formatCents(order.totalCents)} bold />
+          <Row label={tc("total")} value={formatCents(order.totalCents)} bold />
           <div className="mt-4 text-xs text-slate-600">
-            <div className="mb-1 font-bold text-slate-700">Shipping to</div>
+            <div className="mb-1 font-bold text-slate-700">{t("shippingTo")}</div>
             <div>{order.shipName}{order.shipCompany ? ` · ${order.shipCompany}` : ""}</div>
             <div>{order.shipAddress}</div>
             <div>{order.shipCity}{order.shipRegion ? `, ${order.shipRegion}` : ""} {order.shipPostal}</div>
@@ -82,11 +103,11 @@ export default async function OrderDetailPage(props: { params: Promise<{ id: str
           </div>
 
           <div className="mt-4 text-xs text-slate-600">
-            <div className="mb-1 font-bold text-slate-700">Payment</div>
+            <div className="mb-1 font-bold text-slate-700">{t("payment")}</div>
             <div>
               {order.paymentMethod === "net30"
-                ? "Net 30 invoice requested (subject to account approval)"
-                : "We contact you to arrange payment"}
+                ? t("payNet30")
+                : t("payContact")}
             </div>
             {invoice && (
               <div className="mt-2 rounded-sm border border-slate-200 bg-slate-50 p-2.5">
@@ -96,15 +117,15 @@ export default async function OrderDetailPage(props: { params: Promise<{ id: str
                 </div>
                 <div>
                   {invoice.status === "PAID"
-                    ? "Paid in full"
-                    : `Issued ${invoice.issuedAt.toLocaleDateString("en-CA")}${invoice.dueAt ? ` · due ${invoice.dueAt.toLocaleDateString("en-CA")}` : ""} · ${formatCents(invoice.amountCents - paidCents)} outstanding`}
+                    ? t("paidInFull")
+                    : `${t("issued", { date: formatDate(invoice.issuedAt, locale) })}${invoice.dueAt ? ` · ${t("due", { date: formatDate(invoice.dueAt, locale) })}` : ""} · ${t("outstanding", { amount: formatCents(invoice.amountCents - paidCents) })}`}
                 </div>
                 {invoice.notes && <div className="mt-1">{invoice.notes}</div>}
                 {invoice.payments.map((p) => (
                   <div key={p.id} className="mt-1.5 border-t border-slate-200 pt-1.5">
-                    Received {formatCents(p.amountCents)} on {p.paidAt.toLocaleDateString("en-CA")} ·{" "}
-                    {p.method === "EXCHANGE" ? `${p.exchangeName}${p.exchangeBranch ? `, ${p.exchangeBranch}` : ""}` : PAYMENT_METHOD_LABEL[p.method as PaymentMethod] ?? p.method}
-                    {p.reference && <span className="font-mono"> · ref {p.reference}</span>}
+                    {t("receivedPayment", { amount: formatCents(p.amountCents), date: formatDate(p.paidAt, locale) })} ·{" "}
+                    {p.method === "EXCHANGE" ? `${p.exchangeName}${p.exchangeBranch ? `, ${p.exchangeBranch}` : ""}` : paymentMethod(p.method, t)}
+                    {p.reference && <span className="font-mono"> · {t("ref", { ref: p.reference })}</span>}
                   </div>
                 ))}
               </div>
@@ -118,7 +139,7 @@ export default async function OrderDetailPage(props: { params: Promise<{ id: str
                 <ConfirmReceiptButton orderId={order.id} />
               ) : (
                 <p className="text-xs text-slate-500">
-                  You can confirm receipt once every supplier has shipped their items.
+                  {t("receiptAfterShipping")}
                 </p>
               )}
             </div>
@@ -135,12 +156,12 @@ export default async function OrderDetailPage(props: { params: Promise<{ id: str
             )}
           {order.status === "COMPLETED" && (
             <p className="mt-5 border-t border-slate-200 pt-4 text-xs font-semibold text-green-700">
-              ✓ Receipt confirmed — this order is complete.
+              {t("completeNote")}
             </p>
           )}
           {order.status === "CANCELLED" && (
             <p className="mt-5 border-t border-slate-200 pt-4 text-xs font-semibold text-brand">
-              This order was cancelled and the reserved stock was released.
+              {t("cancelledNote")}
             </p>
           )}
         </aside>

@@ -36,14 +36,14 @@ export default async function AdminPage() {
         <Link href="/admin/organizations" className="mb-3 flex items-center gap-3 rounded-xl border border-red-600/30 bg-red-600/10 px-5 py-3 text-sm font-semibold text-brand hover:bg-red-600/15 transition-colors">
           <AlertCircle size={16} />
           {pendingOrgs} compan{pendingOrgs > 1 ? "ies" : "y"} waiting for approval
-          <ArrowRight size={14} className="ml-auto" />
+          <ArrowRight size={14} className="rtl:-scale-x-100 ms-auto" />
         </Link>
       )}
       {pendingSuppliers > 0 && (
         <Link href="/admin/suppliers" className="mb-6 flex items-center gap-3 rounded-xl border border-red-600/30 bg-red-600/10 px-5 py-3 text-sm font-semibold text-brand hover:bg-red-600/15 transition-colors">
           <AlertCircle size={16} />
           {pendingSuppliers} supplier{pendingSuppliers > 1 ? "s" : ""} pending approval
-          <ArrowRight size={14} className="ml-auto" />
+          <ArrowRight size={14} className="rtl:-scale-x-100 ms-auto" />
         </Link>
       )}
 
@@ -77,7 +77,7 @@ export default async function AdminPage() {
               <div className="font-bold text-slate-900 group-hover:text-brand transition-colors">{label}</div>
               <div className="mt-0.5 text-xs leading-relaxed text-slate-500">{desc}</div>
             </div>
-            <ArrowRight size={14} className="ml-auto mt-1 shrink-0 text-slate-300 group-hover:text-brand transition-colors" />
+            <ArrowRight size={14} className="rtl:-scale-x-100 ms-auto mt-1 shrink-0 text-slate-300 group-hover:text-brand transition-colors" />
           </Link>
         ))}
       </div>

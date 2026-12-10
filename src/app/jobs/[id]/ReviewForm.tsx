@@ -1,10 +1,13 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useLocale } from "@/lib/i18n/client";
 import { Star } from "lucide-react";
+import { localizeError } from "@/lib/i18n/errors";
 
 export default function ReviewForm({ jobId }: { jobId: string }) {
   const router = useRouter();
+  const locale = useLocale();
   const [rating, setRating] = useState(0);
   const [hover, setHover] = useState(0);
   const [comment, setComment] = useState("");
@@ -21,7 +24,7 @@ export default function ReviewForm({ jobId }: { jobId: string }) {
       body: JSON.stringify({ rating, comment }),
     });
     setLoading(false);
-    if (!res.ok) { const d = await res.json().catch(() => ({})); setErr(d.error || "Failed"); return; }
+    if (!res.ok) { const d = await res.json().catch(() => ({})); setErr(d.error ? localizeError(d.error, locale) : "Failed"); return; }
     router.refresh();
   }
 

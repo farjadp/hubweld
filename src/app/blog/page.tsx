@@ -150,7 +150,7 @@ export default async function BlogPage(props: { searchParams: Promise<{ page?: s
                     <h2 className="text-2xl font-black text-slate-900 transition-colors group-hover:text-brand md:text-3xl">{featured.title}</h2>
                     <p className="mt-3 text-sm leading-relaxed text-slate-600 line-clamp-3">{featured.excerpt}</p>
                     <div className="mt-5 flex items-center gap-2 text-sm font-bold text-brand">
-                      Read featured article <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
+                      Read featured article <ArrowRight size={16} className="rtl:-scale-x-100 transition-transform group-hover:translate-x-1" />
                     </div>
                   </div>
                 </div>
@@ -214,7 +214,7 @@ export default async function BlogPage(props: { searchParams: Promise<{ page?: s
             <div className="sticky top-20 grid gap-5">
               {/* Newsletter Box */}
               <div className="relative overflow-hidden rounded-xl border border-brand/20 bg-gradient-to-br from-brand/10 to-white p-6">
-                <div className="absolute -right-4 -top-4 h-24 w-24 rounded-full bg-brand/10 blur-2xl" />
+                <div className="absolute -end-4 -top-4 h-24 w-24 rounded-full bg-brand/10 blur-2xl" />
                 <h3 className="relative mb-2 text-sm font-black text-slate-900">Stay Updated</h3>
                 <p className="relative mb-4 text-xs leading-relaxed text-slate-500">Get welding industry insights delivered to your inbox weekly.</p>
                 <div className="relative flex gap-2">
@@ -260,10 +260,10 @@ export default async function BlogPage(props: { searchParams: Promise<{ page?: s
                   className="h-full w-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-100 via-slate-100/40 to-transparent" />
-                <div className="absolute bottom-4 left-4 right-4">
+                <div className="absolute bottom-4 start-4 end-4">
                   <p className="text-xs font-bold text-slate-800">Join our certified welding network</p>
                   <Link href="/register" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-brand hover:text-brand-light">
-                    Register now <ArrowRight size={12} />
+                    Register now <ArrowRight className="rtl:-scale-x-100" size={12} />
                   </Link>
                 </div>
               </div>

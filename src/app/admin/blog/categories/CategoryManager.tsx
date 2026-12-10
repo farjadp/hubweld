@@ -78,7 +78,7 @@ export default function CategoryManager({ initialCats }: { initialCats: Cat[] })
                     {cat.children.map((child: any) => (
                       <li key={child.id} className="flex items-center justify-between bg-slate-50 px-5 py-2.5">
                         <div className="flex items-center gap-2 text-sm">
-                          <ChevronRight size={12} className="text-slate-300" />
+                          <ChevronRight size={12} className="rtl:-scale-x-100 text-slate-300" />
                           <span className="text-slate-700">{child.name}</span>
                           <span className="text-xs text-slate-500">/{child.slug}</span>
                         </div>

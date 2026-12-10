@@ -14,6 +14,7 @@
 import { randomBytes } from "crypto";
 import { createRequire } from "module";
 import pkg from "@prisma/client";
+import { personalOrgId } from "./seed-org.mjs";
 const { PrismaClient } = pkg;
 
 // bcryptjs is inlined into the Next bundle, so the package is not resolvable
@@ -103,6 +104,7 @@ async function main() {
     await prisma.product.create({
       data: {
         supplierId: ids.supplier,
+        organizationId: await personalOrgId(prisma, ids.supplier),
         categoryId: category.id,
         slug: `review-demo-${ids.supplier.slice(-6)}`,
         name: "Demo welding gloves (review)",

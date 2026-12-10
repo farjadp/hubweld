@@ -64,7 +64,7 @@ export default async function AdminRequestsPage(props: { searchParams: Promise<{
                     {r.buyer.name} · {r.buyer.email} · {r._count.items} items · {r.quotes.length} quotes · closes {r.closesAt.toLocaleDateString("en-CA")}
                   </div>
                 </div>
-                <div className="text-right text-sm">
+                <div className="text-end text-sm">
                   {won ? (
                     <>
                       <div className="font-black text-slate-900">{formatCents(won.subtotalCents + won.shippingCents)}</div>

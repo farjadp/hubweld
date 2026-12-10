@@ -71,7 +71,7 @@ export default async function AdminOrdersPage() {
                 </div>
                 <div className="text-xs text-slate-400">{o.shipCity}, {o.shipRegion} {o.shipCountry}</div>
               </div>
-              <div className="flex items-center gap-3 text-right">
+              <div className="flex items-center gap-3 text-end">
                 <div className="text-lg font-black text-slate-900">{formatCents(o.totalCents)}</div>
                 {/* Releases the stock checkout reserved. */}
                 {o.status !== "COMPLETED" && o.status !== "CANCELLED" && (

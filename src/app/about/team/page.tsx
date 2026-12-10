@@ -145,7 +145,7 @@ export default function TeamPage() {
           <h2 className="text-2xl font-black text-slate-900 mb-3">Want to join us?</h2>
           <p className="text-slate-600 mb-7 max-w-lg mx-auto">We're always looking for talented people who are passionate about the welding industry and technology.</p>
           <div className="flex flex-wrap justify-center gap-3">
-            <Link href="/register" className="btn-primary">Join HubWeld <ArrowRight size={16} /></Link>
+            <Link href="/register" className="btn-primary">Join HubWeld <ArrowRight className="rtl:-scale-x-100" size={16} /></Link>
             <Link href="/about/product" className="btn-secondary">Learn about our product</Link>
           </div>
         </div>

@@ -14,7 +14,7 @@ export const metadata = {
  * new field on a profile — update this page in the same change.
  */
 
-const ul = "list-disc space-y-1.5 pl-5";
+const ul = "list-disc space-y-1.5 ps-5";
 const a = "text-brand underline underline-offset-2";
 
 const sections: LegalSection[] = [

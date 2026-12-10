@@ -28,7 +28,7 @@ export default async function AdminOrderPage(props: { params: Promise<{ id: stri
         orderBy: { issuedAt: "desc" },
         include: { payments: { orderBy: { paidAt: "asc" }, include: { recordedBy: { select: { name: true } } } } },
       },
-      payouts: { include: { supplier: { select: { name: true, supplierProfile: { select: { businessName: true } } } } } },
+      payouts: { include: { supplierOrg: { select: { name: true } } } },
     },
   });
   if (!order) notFound();
@@ -41,11 +41,13 @@ export default async function AdminOrderPage(props: { params: Promise<{ id: stri
   const invoices: InvoiceData[] = order.invoices.map((inv) => ({
     id: inv.id,
     number: inv.number,
+    currency: inv.currency,
     amountCents: inv.amountCents,
     status: inv.status,
     issuedAt: inv.issuedAt.toISOString(),
     dueAt: inv.dueAt?.toISOString() ?? null,
     notes: inv.notes,
+    bill: { name: inv.billName, taxNumber: inv.billTaxNumber, country: inv.billCountry, address: inv.billAddress },
     payments: inv.payments.map((p) => ({
       id: p.id,
       method: p.method,
@@ -130,7 +132,7 @@ export default async function AdminOrderPage(props: { params: Promise<{ id: stri
                   <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm">
                     <div>
                       <div className="flex items-center gap-2 font-semibold text-slate-900">
-                        {p.supplier.supplierProfile?.businessName || p.supplier.name} <PayoutBadge status={p.status} />
+                        {p.supplierOrg.name} <PayoutBadge status={p.status} />
                       </div>
                       <div className="text-xs text-slate-500">
                         gross {formatCents(p.grossCents)}
@@ -158,8 +160,14 @@ export default async function AdminOrderPage(props: { params: Promise<{ id: stri
         <aside className="card h-fit space-y-2 p-5 text-sm">
           <h3 className="mb-2 font-bold">Summary</h3>
           <Row label="Subtotal" value={formatCents(order.subtotalCents)} />
+          {order.buyerPremiumCents > 0 && (
+            <Row label={`Buyer's premium (${formatBps(order.buyerPremiumBps)})`} value={formatCents(order.buyerPremiumCents)} />
+          )}
           <Row label="Shipping" value={formatCents(order.shippingCents)} />
           <Row label="Tax" value={formatCents(order.taxCents)} />
+          {order.source === "AUCTION" && !order.buyerConfirmedAt && order.status === "PENDING" && (
+            <p className="rounded-sm bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-900">Awaiting buyer details</p>
+          )}
           <div className="my-2 h-px bg-slate-100" />
           <Row label="Total" value={formatCents(order.totalCents)} bold />
           <div className="mt-4 text-xs text-slate-600">

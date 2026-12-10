@@ -1,3 +1,4 @@
+import { asCurrency } from "@/lib/currency";
 import type { Bid, Order, OrderItem, Product, Review, User, WelderProfile } from "@prisma/client";
 import type {
   BidDto,
@@ -46,9 +47,13 @@ export function toProductSummary(p: Product): ProductSummary {
     name: p.name,
     brand: p.brand,
     priceCents: p.priceCents,
+    currency: asCurrency(p.currency),
     stock: p.stock,
     imageUrl: p.imageUrl,
     featured: p.featured,
+    partNumber: p.partNumber,
+    condition: p.condition as ProductSummary["condition"],
+    leadTimeDays: p.leadTimeDays,
   };
 }
 

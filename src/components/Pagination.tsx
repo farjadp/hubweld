@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { getT } from "@/lib/i18n/server";
+import { shop } from "@/lib/i18n/messages/shop";
 
 /**
  * Server-rendered pagination.
@@ -11,7 +13,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
  *
  * Links carry the current query string so filters and search survive paging.
  */
-export function Pagination({
+export async function Pagination({
   page,
   pageCount,
   basePath,
@@ -23,6 +25,7 @@ export function Pagination({
   params?: Record<string, string | undefined>;
 }) {
   if (pageCount <= 1) return null;
+  const t = await getT(shop);
 
   const href = (p: number) => {
     const sp = new URLSearchParams();
@@ -42,14 +45,14 @@ export function Pagination({
   const box = "inline-flex h-9 min-w-9 items-center justify-center rounded-sm border px-3 font-mono text-xs uppercase tracking-wider transition-colors";
 
   return (
-    <nav aria-label="Pagination" className="mt-10 flex flex-wrap items-center justify-center gap-1.5">
+    <nav aria-label={t("pagination")} className="mt-10 flex flex-wrap items-center justify-center gap-1.5">
       {page > 1 ? (
-        <Link href={href(page - 1)} rel="prev" aria-label="Previous page"
+        <Link href={href(page - 1)} rel="prev" aria-label={t("previousPage")}
           className={`${box} border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50`}>
-          <ChevronLeft size={14} />
+          <ChevronLeft className="rtl:-scale-x-100" size={14} />
         </Link>
       ) : (
-        <span aria-hidden className={`${box} border-slate-200 bg-slate-50 text-slate-300`}><ChevronLeft size={14} /></span>
+        <span aria-hidden className={`${box} border-slate-200 bg-slate-50 text-slate-300`}><ChevronLeft className="rtl:-scale-x-100" size={14} /></span>
       )}
 
       {windowed.map((p, i) =>
@@ -63,12 +66,12 @@ export function Pagination({
       )}
 
       {page < pageCount ? (
-        <Link href={href(page + 1)} rel="next" aria-label="Next page"
+        <Link href={href(page + 1)} rel="next" aria-label={t("nextPage")}
           className={`${box} border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50`}>
-          <ChevronRight size={14} />
+          <ChevronRight className="rtl:-scale-x-100" size={14} />
         </Link>
       ) : (
-        <span aria-hidden className={`${box} border-slate-200 bg-slate-50 text-slate-300`}><ChevronRight size={14} /></span>
+        <span aria-hidden className={`${box} border-slate-200 bg-slate-50 text-slate-300`}><ChevronRight className="rtl:-scale-x-100" size={14} /></span>
       )}
     </nav>
   );

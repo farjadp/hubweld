@@ -5,7 +5,11 @@ import { prisma } from "@/lib/prisma";
 import { notifyUsers } from "@/lib/push";
 import { orderReference } from "@/lib/api-dto";
 import { StockError } from "@/lib/orders";
-import { awardInput, awardQuote, RequestError } from "@/lib/requests";
+import { awardInput, awardLines, awardQuote, awardScope, RequestError } from "@/lib/requests";
+import { CurrencyError, pricingFor } from "@/lib/order-pricing";
+import { FxError } from "@/lib/fx";
+import { asCurrency } from "@/lib/currency";
+import { asLocale } from "@/lib/email-templates";
 import { sendOrderAlertToOps, sendOrderAlertToSupplier, sendOrderReceivedToBuyer, type OrderForEmail } from "@/lib/order-emails";
 
 export const dynamic = "force-dynamic";
@@ -27,9 +31,28 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
   if (denied) return denied;
   const actor = { id: me.id, role: me.role, buyerOrgId: buyerOrgIdFor(org) };
 
+  if (!parsed.data.quoteId && !parsed.data.lines?.length) return NextResponse.json({ error: "Choose what to award" }, { status: 400 });
+
+  // Rates and settings are read before the transaction: every quote currency,
+  // the order currency and each supplier's payout currency must be fresh.
+  const scope = await awardScope(prisma, params.id, parsed.data);
+  if (!scope) return NextResponse.json({ error: "Quote not found" }, { status: 404 });
+  let pricing;
+  try {
+    pricing = await pricingFor({ orderCurrency: parsed.data.currency, listCurrencies: scope.currencies, supplierOrgIds: scope.supplierOrgIds });
+  } catch (e) {
+    if (e instanceof CurrencyError) return NextResponse.json({ error: e.message }, { status: 400 });
+    if (e instanceof FxError) return NextResponse.json({ error: e.message }, { status: 503 });
+    throw e;
+  }
+
   let result;
   try {
-    result = await prisma.$transaction((tx) => awardQuote(tx, { requestId: params.id, actor, input: parsed.data }));
+    result = await prisma.$transaction((tx) =>
+      parsed.data.lines?.length
+        ? awardLines(tx, { requestId: params.id, actor, lineIds: scope.lineIds, input: parsed.data, pricing })
+        : awardQuote(tx, { requestId: params.id, actor, input: parsed.data, pricing })
+    );
   } catch (e) {
     if (e instanceof RequestError) return NextResponse.json({ error: e.message }, { status: e.status });
     if (e instanceof StockError) {
@@ -43,21 +66,26 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
     where: { id: result.orderId },
     include: {
       items: true,
-      buyer: { select: { email: true } },
+      buyer: { select: { email: true, locale: true } },
     },
   });
-  const supplier = await prisma.user.findUniqueOrThrow({
-    where: { id: result.supplierId },
-    select: { email: true, name: true, supplierProfile: { select: { businessName: true } } },
+  const suppliers = await prisma.user.findMany({
+    where: { id: { in: result.winners.map((w) => w.supplierId) } },
+    select: { id: true, email: true, name: true, locale: true, supplierProfile: { select: { businessName: true } } },
   });
-  const supplierName = supplier.supplierProfile?.businessName || supplier.name;
+  const nameOf = (id: string) => {
+    const u = suppliers.find((x) => x.id === id);
+    return u ? u.supplierProfile?.businessName || u.name : "Supplier";
+  };
   const payload: OrderForEmail = {
     id: order.id,
     reference: orderReference(order.id),
     buyerName: order.shipName,
     buyerEmail: order.buyer.email,
+    buyerLocale: asLocale(order.buyer.locale),
     paymentMethod: order.paymentMethod as "contact" | "net30",
-    items: order.items.map((i) => ({ name: i.nameSnapshot, quantity: i.quantity, priceCents: i.priceCents, supplierId: i.supplierId, supplier: supplierName })),
+    currency: asCurrency(order.currency),
+    items: order.items.map((i) => ({ name: i.nameSnapshot, quantity: i.quantity, priceCents: i.priceCents, supplierId: i.supplierId, supplier: nameOf(i.supplierId) })),
     subtotalCents: order.subtotalCents,
     shippingCents: order.shippingCents,
     taxCents: order.taxCents,
@@ -71,19 +99,24 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
   await Promise.all([
     sendOrderReceivedToBuyer(payload),
     sendOrderAlertToOps(payload),
-    sendOrderAlertToSupplier(payload, { email: supplier.email, name: supplierName, items: payload.items }),
+    ...result.winners.map((w) => {
+      const u = suppliers.find((x) => x.id === w.supplierId);
+      const items = payload.items.filter((i) => i.supplierId === w.supplierId);
+      return u ? sendOrderAlertToSupplier(payload, { email: u.email, name: nameOf(u.id), items, locale: asLocale(u.locale) }) : Promise.resolve();
+    }),
   ]);
 
-  const winners = result.supplierOrgId ? await memberIdsWithScope(result.supplierOrgId, "SELL") : [];
-  notifyUsers([result.supplierId, ...winners], {
-    title: "Your quote won",
-    body: `${result.title} · order ${payload.reference}`,
-    data: { type: "supplier-order", orderId: order.id },
-  });
+  for (const w of result.winners) {
+    notifyUsers([w.supplierId, ...(await memberIdsWithScope(w.supplierOrgId, "SELL"))], {
+      title: result.complete ? "Your quote won" : "Lines of your quote won",
+      body: `${result.title} · order ${payload.reference}`,
+      data: { type: "supplier-order", orderId: order.id },
+    });
+  }
   notifyUsers(result.losers, {
     title: result.title,
     body: "The buyer awarded this request to another supplier.",
     data: { type: "request", requestId: params.id },
   });
-  return NextResponse.json({ orderId: order.id });
+  return NextResponse.json({ orderId: order.id, complete: result.complete });
 }

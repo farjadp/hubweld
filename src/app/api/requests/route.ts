@@ -5,7 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { contains } from "@/lib/search";
 import { hiddenUserIds } from "@/lib/blocks";
 import { consume, LIMITS, tooManyMessage } from "@/lib/rate-limit";
-import { canPostRequest, closingTimeProblem, effectiveStatus, requestInput } from "@/lib/requests";
+import { RequestError, canPostRequest, closingTimeProblem, effectiveStatus, requestInput, requestNumber, visibilityProblem, visibleToSupplier } from "@/lib/requests";
+import { createSourcingRequest, notifyInvited } from "@/lib/sourcing";
 
 export const dynamic = "force-dynamic";
 
@@ -47,14 +48,21 @@ export async function GET(req: Request) {
         buyerId: { notIn: [me.id, ...hidden] },
         NOT: { buyerOrgId: org.orgId },
         ...(region ? { shipRegion: contains(region) } : {}),
-        ...(q
-          ? {
-              OR: [
-                { title: contains(q) },
-                { items: { some: { OR: [{ description: contains(q) }, { partNumber: contains(q) }, { brand: contains(q) }] } } },
-              ],
-            }
-          : {}),
+        AND: [
+          // Invited requests only reach the invited until they open to all.
+          visibleToSupplier(org.orgId, now),
+          ...(q
+            ? [
+                {
+                  OR: [
+                    { title: contains(q) },
+                    { number: contains(q) },
+                    { items: { some: { OR: [{ description: contains(q) }, { partNumber: contains(q) }, { brand: contains(q) }] } } },
+                  ],
+                },
+              ]
+            : []),
+        ],
       };
 
   const rows = await prisma.request.findMany({
@@ -65,6 +73,7 @@ export async function GET(req: Request) {
     include: {
       _count: { select: { items: true } },
       quotes: { where: { status: { not: "WITHDRAWN" } }, select: { supplierId: true, supplierOrgId: true, status: true } },
+      invites: { where: { supplierOrgId: org.orgId }, select: { status: true } },
     },
   });
 
@@ -72,7 +81,11 @@ export async function GET(req: Request) {
   return NextResponse.json({
     requests: page.map((r) => ({
       id: r.id,
+      number: requestNumber(r),
       title: r.title,
+      visibility: r.visibility,
+      // This supplier was invited (and how it answered), not just browsing.
+      invite: mine ? undefined : r.invites[0]?.status ?? null,
       shipCity: r.shipCity,
       shipRegion: r.shipRegion,
       itemCount: r._count.items,
@@ -104,27 +117,29 @@ export async function POST(req: Request) {
   const problem = closingTimeProblem(d.closesAt);
   if (problem) return NextResponse.json({ error: problem }, { status: 400 });
 
-  const limited = await consume(`request:${me.id}`, LIMITS.requestCreate);
+  const limited = await consume(`request:${buyerOrg.orgId}`, LIMITS.requestCreate);
   if (!limited.ok) return NextResponse.json({ error: tooManyMessage(limited.retryAfterSec) }, { status: 429 });
 
-  const created = await prisma.request.create({
-    data: {
-      buyerId: me.id,
-      buyerOrgId: buyerOrg.orgId,
-      title: d.title,
-      description: d.description,
-      neededBy: d.neededBy ?? null,
-      shipCity: d.shipCity,
-      shipRegion: d.shipRegion,
-      shipCountry: d.shipCountry,
-      targetPriceDollars: d.targetPriceDollars ?? null,
-      targetPricePublic: d.targetPricePublic,
-      acceptSubstitute: d.acceptSubstitute,
-      incoterm: d.incoterm,
-      photosJson: JSON.stringify(d.photos),
-      closesAt: d.closesAt,
-      items: { create: d.items.map((i, n) => ({ ...i, sortOrder: n })) },
-    },
-  });
-  return NextResponse.json({ id: created.id });
+  const visibility = visibilityProblem(d);
+  if (visibility) return NextResponse.json({ error: visibility }, { status: 400 });
+
+  let created;
+  try {
+    created = await prisma.$transaction((tx) =>
+      createSourcingRequest(tx, {
+        buyerId: me.id,
+        buyerOrgId: buyerOrg.orgId,
+        data: d,
+        visibility: d.visibility,
+        invites: d.invites,
+        openToAllAfter: d.openToAllAfter ?? null,
+        origin: "FORM",
+      })
+    );
+  } catch (e) {
+    if (e instanceof RequestError) return NextResponse.json({ error: e.message }, { status: e.status });
+    throw e;
+  }
+  await notifyInvited(created, d.invites);
+  return NextResponse.json({ id: created.id, number: created.number });
 }

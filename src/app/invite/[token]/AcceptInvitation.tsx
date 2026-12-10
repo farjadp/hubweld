@@ -2,9 +2,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { mutate, errorMessage } from "@/lib/api";
+import { useT } from "@/lib/i18n/client";
+import { auth } from "@/lib/i18n/messages/auth";
 
 export default function AcceptInvitation({ token, organizationName }: { token: string; organizationName: string }) {
   const router = useRouter();
+  const t = useT(auth);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
@@ -25,7 +28,7 @@ export default function AcceptInvitation({ token, organizationName }: { token: s
     <div>
       {err && <p role="alert" className="mb-3 rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">{err}</p>}
       <button type="button" className="btn-primary" onClick={accept} disabled={busy}>
-        {busy ? "Joining…" : `Join ${organizationName}`}
+        {busy ? t("joining") : t("joinOrg", { org: organizationName })}
       </button>
     </div>
   );

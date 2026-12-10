@@ -71,7 +71,7 @@ export default async function JobsPage(props: { searchParams: Promise<{ city?: s
                   <span>{j._count.bids} bids</span>
                 </div>
               </div>
-              {j.budget && <div className="text-right"><div className="font-bold text-slate-900">{formatDollars(j.budget)}</div><div className="text-xs text-slate-500">budget</div></div>}
+              {j.budget && <div className="text-end"><div className="font-bold text-slate-900">{formatDollars(j.budget)}</div><div className="text-xs text-slate-500">budget</div></div>}
             </Link>
           ))}
           <Pagination page={page} pageCount={pageCount} basePath="/jobs" params={{ city, cat }} />

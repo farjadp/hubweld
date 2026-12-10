@@ -1,9 +1,12 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useLocale } from "@/lib/i18n/client";
+import { localizeError } from "@/lib/i18n/errors";
 
 export default function BidForm({ jobId }: { jobId: string }) {
   const router = useRouter();
+  const locale = useLocale();
   const [amount, setAmount] = useState("");
   const [message, setMessage] = useState("");
   const [err, setErr] = useState<string | null>(null);
@@ -14,7 +17,7 @@ export default function BidForm({ jobId }: { jobId: string }) {
     setLoading(true); setErr(null);
     const res = await fetch(`/api/jobs/${jobId}/bids`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amount: Number(amount), message }) });
     setLoading(false);
-    if (!res.ok) { const d = await res.json().catch(() => ({})); setErr(d.error || "Failed to bid"); return; }
+    if (!res.ok) { const d = await res.json().catch(() => ({})); setErr(d.error ? localizeError(d.error, locale) : "Failed to bid"); return; }
     router.refresh();
   }
   return (

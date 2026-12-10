@@ -88,8 +88,9 @@ describe("quoteProblem", () => {
     shippingCents: 0,
     leadTimeDays: 1,
     note: "",
+    allowPartial: true,
     validUntil: new Date(Date.now() + validDays * DAY),
-    lines: [{ requestItemId: "a", quantity: 1, unitPriceCents: 100, condition: "NEW", brand: "", partNumber: "", isSubstitute: false, ...line }],
+    lines: [{ requestItemId: "a", quantity: 1, unitPriceCents: 100, condition: "NEW", brand: "", partNumber: "", isSubstitute: false, countryOfOrigin: "", ...line }],
   });
   it.each([
     ["an unknown item", { requestItemId: "x" }, "does not belong"],

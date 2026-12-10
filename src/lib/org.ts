@@ -120,20 +120,12 @@ export async function ensurePersonalOrg(userId: string): Promise<string> {
 }
 
 /**
- * Give a personal organization the records its user created without an owner
- * organization (before organizations existed). Exported for the backfill.
+ * Link the user's supplier profile to its new personal organization. Every
+ * other record has required an owner organization since migration B; the
+ * backfill that filled them shipped with migration A (see
+ * docs/runbooks/organizations-migration-b.md).
  */
-export async function adoptUserRecords(userId: string, orgId: string): Promise<void> {
-  await prisma.$transaction((tx) => adoptRecords(tx, userId, orgId));
-}
-
 async function adoptRecords(tx: Tx, userId: string, orgId: string): Promise<void> {
-  await tx.product.updateMany({ where: { supplierId: userId, organizationId: null }, data: { organizationId: orgId } });
-  await tx.orderItem.updateMany({ where: { supplierId: userId, supplierOrgId: null }, data: { supplierOrgId: orgId } });
-  await tx.supplierPayout.updateMany({ where: { supplierId: userId, supplierOrgId: null }, data: { supplierOrgId: orgId } });
-  await tx.quote.updateMany({ where: { supplierId: userId, supplierOrgId: null }, data: { supplierOrgId: orgId } });
-  await tx.order.updateMany({ where: { buyerId: userId, buyerOrgId: null }, data: { buyerOrgId: orgId } });
-  await tx.request.updateMany({ where: { buyerId: userId, buyerOrgId: null }, data: { buyerOrgId: orgId } });
   await tx.supplierProfile.updateMany({ where: { userId, organizationId: null }, data: { organizationId: orgId } });
 }
 
@@ -259,8 +251,7 @@ export async function buysFor(me: Pick<CurrentUser, "id">, buyerOrgId: string | 
 }
 
 /** Members to tell about a buyer-side event: the actor and every member with BUY. */
-export async function buyerRecipients(buyerOrgId: string | null, actorId: string): Promise<string[]> {
-  if (!buyerOrgId) return [actorId];
+export async function buyerRecipients(buyerOrgId: string, actorId: string): Promise<string[]> {
   return [...new Set([actorId, ...(await memberIdsWithScope(buyerOrgId, "BUY"))])];
 }
 
@@ -294,11 +285,6 @@ export function canSell(org: ActingOrg): boolean {
 export async function memberIdsWithScope(orgId: string, scope: Scope): Promise<string[]> {
   const rows = await prisma.membership.findMany({ where: { organizationId: orgId }, select: { userId: true, role: true, scopes: true } });
   return rows.filter((m) => effectiveScopes(m.role, m.scopes).has(scope)).map((m) => m.userId);
-}
-
-/** The owning organization of a product's supplier, for rows written by older paths. */
-export async function supplierOrgOf(product: { organizationId: string | null; supplierId: string }): Promise<string> {
-  return product.organizationId ?? (await ensurePersonalOrg(product.supplierId));
 }
 
 // ---- Invitations ----

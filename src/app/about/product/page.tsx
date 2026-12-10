@@ -41,7 +41,7 @@ export default function AboutProductPage() {
       <section className="py-16 grid gap-6 lg:grid-cols-2">
         {/* B2B Marketplace */}
         <article className="group relative overflow-hidden rounded-xl border border-slate-200 bg-white p-8 transition-all hover:border-red-500/30 hover:shadow-xl hover:shadow-red-600/10">
-          <div className="absolute -right-6 -top-6 opacity-[0.04] group-hover:opacity-[0.07] transition-opacity">
+          <div className="absolute -end-6 -top-6 opacity-[0.04] group-hover:opacity-[0.07] transition-opacity">
             <ShoppingBag size={160} />
           </div>
           <div className="relative">
@@ -66,14 +66,14 @@ export default function AboutProductPage() {
               ))}
             </ul>
             <Link href="/shop" className="btn-primary inline-flex">
-              Visit the Shop <ArrowRight size={16} />
+              Visit the Shop <ArrowRight className="rtl:-scale-x-100" size={16} />
             </Link>
           </div>
         </article>
 
         {/* Service Marketplace */}
         <article className="group relative overflow-hidden rounded-xl border border-slate-200 bg-white p-8 transition-all hover:border-red-500/30 hover:shadow-xl hover:shadow-red-600/10">
-          <div className="absolute -right-6 -top-6 opacity-[0.04] group-hover:opacity-[0.07] transition-opacity">
+          <div className="absolute -end-6 -top-6 opacity-[0.04] group-hover:opacity-[0.07] transition-opacity">
             <Briefcase size={160} />
           </div>
           <div className="relative">
@@ -98,7 +98,7 @@ export default function AboutProductPage() {
               ))}
             </ul>
             <Link href="/jobs" className="btn-primary inline-flex">
-              Browse Jobs <ArrowRight size={16} />
+              Browse Jobs <ArrowRight className="rtl:-scale-x-100" size={16} />
             </Link>
           </div>
         </article>
@@ -127,7 +127,7 @@ export default function AboutProductPage() {
           <h2 className="text-2xl font-black text-slate-900 mb-3">Ready to get started?</h2>
           <p className="text-slate-600 mb-7 max-w-lg mx-auto">Join thousands of welders, suppliers, and project owners already using HubWeld.</p>
           <div className="flex flex-wrap justify-center gap-3">
-            <Link href="/register" className="btn-primary">Create free account <ArrowRight size={16} /></Link>
+            <Link href="/register" className="btn-primary">Create free account <ArrowRight className="rtl:-scale-x-100" size={16} /></Link>
             <Link href="/about/team" className="btn-secondary">Meet the team</Link>
           </div>
         </div>

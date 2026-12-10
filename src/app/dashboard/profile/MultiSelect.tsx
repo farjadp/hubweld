@@ -1,18 +1,21 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 import { X, ChevronDown, Check, Search } from "lucide-react";
+import { useT } from "@/lib/i18n/client";
+import { multiSelect } from "@/lib/i18n/messages/dashboard";
 
 export default function MultiSelect({
   options,
   selected,
   onChange,
-  placeholder = "Select...",
+  placeholder,
 }: {
   options: string[];
   selected: string[];
   onChange: (values: string[]) => void;
   placeholder?: string;
 }) {
+  const t = useT(multiSelect);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const ref = useRef<HTMLDivElement>(null);
@@ -37,9 +40,9 @@ export default function MultiSelect({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="input flex min-h-11 w-full flex-wrap items-center gap-1.5 text-left"
+        className="input flex min-h-11 w-full flex-wrap items-center gap-1.5 text-start"
       >
-        {selected.length === 0 && <span className="text-slate-400">{placeholder}</span>}
+        {selected.length === 0 && <span className="text-slate-400">{placeholder ?? t("select")}</span>}
         {selected.map((s) => (
           <span
             key={s}
@@ -49,7 +52,7 @@ export default function MultiSelect({
             {s} <X size={11} />
           </span>
         ))}
-        <ChevronDown size={15} className="ml-auto shrink-0 text-slate-500" />
+        <ChevronDown size={15} className="ms-auto shrink-0 text-slate-500" />
       </button>
 
       {open && (
@@ -60,13 +63,13 @@ export default function MultiSelect({
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search..."
+              placeholder={t("search")}
               className="w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
             />
           </div>
           <div className="max-h-52 overflow-y-auto py-1">
             {filtered.length === 0 ? (
-              <p className="px-3 py-2 text-sm text-slate-400">No matches.</p>
+              <p className="px-3 py-2 text-sm text-slate-400">{t("noMatches")}</p>
             ) : (
               filtered.map((opt) => {
                 const isSel = selected.includes(opt);
@@ -75,7 +78,7 @@ export default function MultiSelect({
                     type="button"
                     key={opt}
                     onClick={() => toggle(opt)}
-                    className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-sm transition-colors hover:bg-slate-100 ${isSel ? "text-brand-light" : "text-slate-700"}`}
+                    className={`flex w-full items-center justify-between px-3 py-1.5 text-start text-sm transition-colors hover:bg-slate-100 ${isSel ? "text-brand-light" : "text-slate-700"}`}
                   >
                     {opt}
                     {isSel && <Check size={14} />}

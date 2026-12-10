@@ -103,13 +103,18 @@ export type Totals = {
   tax: TaxQuote;
 };
 
+/** The shop's shipping rule in the order currency (CAD by default). */
+export type ShippingRule = { flatCents: number; freeOverCents: number };
+export const CAD_SHIPPING: ShippingRule = { flatCents: FLAT_SHIPPING_CENTS, freeOverCents: FREE_SHIPPING_THRESHOLD_CENTS };
+
 export function cartTotals(
   items: Array<{ priceCents: number; quantity: number }>,
-  dest: Destination = {}
+  dest: Destination = {},
+  shipping: ShippingRule = CAD_SHIPPING
 ): Totals {
   const subtotalCents = items.reduce((a, i) => a + i.priceCents * i.quantity, 0);
   const shippingCents =
-    subtotalCents === 0 ? 0 : subtotalCents >= FREE_SHIPPING_THRESHOLD_CENTS ? 0 : FLAT_SHIPPING_CENTS;
+    subtotalCents === 0 ? 0 : subtotalCents >= shipping.freeOverCents ? 0 : shipping.flatCents;
   const tax = taxQuoteFor(dest);
   const taxCents = Math.round((subtotalCents + shippingCents) * tax.rate);
   return { subtotalCents, shippingCents, taxCents, totalCents: subtotalCents + shippingCents + taxCents, tax };

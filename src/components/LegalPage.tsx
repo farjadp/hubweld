@@ -33,7 +33,7 @@ export function LegalPage({ kicker, title, intro, sections }: { kicker: string; 
         {sections.map((s, i) => (
           <section key={s.id} id={s.id} className="scroll-mt-24">
             <h2 className="font-display text-2xl font-bold uppercase tracking-wide text-slate-900">
-              <span className="mr-2 font-mono text-base text-brand">{String(i + 1).padStart(2, "0")}</span>
+              <span className="me-2 font-mono text-base text-brand">{String(i + 1).padStart(2, "0")}</span>
               {s.title}
             </h2>
             <div className="mt-3 space-y-3 leading-relaxed text-slate-700">{s.body}</div>

@@ -30,6 +30,7 @@
  * Run: node prisma/seed-miller.mjs
  */
 import pkg from "@prisma/client";
+import { personalOrgId } from "./seed-org.mjs";
 import { readFileSync, existsSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
@@ -222,6 +223,7 @@ async function main() {
         featured: false,
         categoryId,
         supplierId: suppliers[i % suppliers.length].id,
+        organizationId: await personalOrgId(prisma, suppliers[i % suppliers.length].id),
       },
     });
 

@@ -26,11 +26,15 @@ export type PaymentData = {
 export type InvoiceData = {
   id: string;
   number: string;
+  /** Invoice currency; every amount on the invoice is in it. */
+  currency?: string;
   amountCents: number;
   status: string;
   issuedAt: string;
   dueAt: string | null;
   notes: string;
+  /** Who it is addressed to, as copied when issued. */
+  bill?: { name: string; taxNumber: string; country: string; address: string };
   payments: PaymentData[];
 };
 
@@ -143,12 +147,19 @@ function InvoiceCard({ invoice, shipCountry, orderCancelled }: { invoice: Invoic
         <span className="font-mono font-bold text-slate-900">{invoice.number}</span>
         <span className={`badge ${STATUS_STYLE[invoice.status] ?? "bg-slate-100"}`}>{invoice.status}</span>
         {overdue && <span className="badge bg-red-600/15 text-brand">Overdue</span>}
-        <span className="ml-auto font-mono font-bold">{formatCents(invoice.amountCents)}</span>
+        <span className="ms-auto font-mono font-bold">{formatCents(invoice.amountCents)}</span>
       </div>
       <div className="mt-1 text-xs text-slate-500">
         Issued {date(invoice.issuedAt)}{invoice.dueAt ? ` · due ${date(invoice.dueAt)}` : ""}
         {invoice.status !== "VOID" && <> · paid {formatCents(paid)} · outstanding {formatCents(Math.max(0, outstanding))}</>}
       </div>
+      {invoice.bill?.name && (
+        <p className="mt-1 text-xs text-slate-600">
+          Bill to {invoice.bill.name}
+          {invoice.bill.taxNumber && ` · Tax no. ${invoice.bill.taxNumber}`}
+          {invoice.bill.address ? ` · ${invoice.bill.address}` : invoice.bill.country ? ` · ${invoice.bill.country}` : ""}
+        </p>
+      )}
       {invoice.notes && <p className="mt-1 text-xs text-slate-600">{invoice.notes}</p>}
 
       {invoice.payments.length > 0 && (
@@ -212,6 +223,9 @@ function PaymentForm({ invoice, outstanding, shipCountry, onClose }: { invoice: 
   const [localFee, setLocalFee] = useState("");
   const [rate, setRate] = useState("");
   const [reference, setReference] = useState("");
+  const [cadCredited, setCadCredited] = useState("");
+  const invCurrency = invoice.currency ?? "CAD";
+  const foreign = invCurrency !== "CAD";
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -235,6 +249,8 @@ function PaymentForm({ invoice, outstanding, shipCountry, onClose }: { invoice: 
           paidAt: `${paidAt}T12:00:00Z`,
           reference,
           notes,
+          // The CAD that actually landed, for invoices in another currency.
+          ...(foreign && cadCredited.trim() ? { cadCreditedCents: toCents(cadCredited) } : {}),
           ...(exchange
             ? {
                 exchangeName, exchangeBranch, exchangeCountry, localCurrency,
@@ -263,9 +279,15 @@ function PaymentForm({ invoice, outstanding, shipCountry, onClose }: { invoice: 
         </select>
       </label>
       <label>
-        <span className="label">Credited (CAD)</span>
+        <span className="label">Credited ({invCurrency})</span>
         <input className="input" type="number" step="0.01" min="0.01" required value={amount} onChange={(e) => setAmount(e.target.value)} />
       </label>
+      {foreign && (
+        <label>
+          <span className="label">CAD received</span>
+          <input className="input" type="number" step="0.01" min="0.01" value={cadCredited} onChange={(e) => setCadCredited(e.target.value)} placeholder="From the bank statement" />
+        </label>
+      )}
       <label>
         <span className="label">Paid on</span>
         <input className="input" type="date" required value={paidAt} onChange={(e) => setPaidAt(e.target.value)} />

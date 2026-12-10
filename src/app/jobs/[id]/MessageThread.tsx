@@ -46,7 +46,7 @@ export default function MessageThread({ jobId, myId }: { jobId: string; myId: st
         <MessageSquare size={16} />
         {open ? "Hide Messages" : "Messages"}
         {messages.length > 0 && !open && (
-          <span className="ml-1 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] text-white">{messages.length}</span>
+          <span className="ms-1 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] text-white">{messages.length}</span>
         )}
       </button>
 
@@ -61,7 +61,7 @@ export default function MessageThread({ jobId, myId }: { jobId: string; myId: st
                   <div className={`max-w-[80%] rounded-xl px-3 py-2 text-sm ${m.from.id === myId ? "bg-red-600/20 text-white" : "bg-slate-100 text-slate-700"}`}>
                     {m.from.id !== myId && <div className="mb-0.5 text-[10px] font-bold text-slate-500">{m.from.name}</div>}
                     <p>{m.body}</p>
-                    <div className="mt-0.5 text-[10px] text-slate-400 text-right">
+                    <div className="mt-0.5 text-[10px] text-slate-400 text-end">
                       {new Date(m.createdAt).toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit" })}
                     </div>
                   </div>

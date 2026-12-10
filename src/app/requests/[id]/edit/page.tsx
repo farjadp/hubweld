@@ -4,10 +4,12 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { buysFor } from "@/lib/org";
-import { canEdit, type Condition } from "@/lib/requests";
+import { canEdit, type Condition, MAX_BOM_REQUEST_ITEMS, MAX_ITEMS } from "@/lib/requests";
 import RequestForm from "../../RequestForm";
 import type { RequestFormValues } from "../../form-values";
 import { dateInputValue } from "../../format";
+import { getT } from "@/lib/i18n/server";
+import { requestForm } from "@/lib/i18n/messages/requests-form";
 
 export const dynamic = "force-dynamic";
 
@@ -49,14 +51,16 @@ export default async function EditRequestPage(props: { params: Promise<{ id: str
       partNumber: i.partNumber,
       quantity: String(i.quantity),
       conditions: i.conditions.split(",").filter(Boolean) as Condition[],
+      productId: i.productId,
     })),
   };
 
+  const t = await getT(requestForm);
   return (
     <div className="mx-auto max-w-3xl py-8">
-      <Link href={`/requests/${r.id}`} className="text-sm text-slate-500 hover:text-slate-900">← Back to the request</Link>
-      <h1 className="mb-6 mt-2 text-3xl font-black tracking-tight">Edit request</h1>
-      <RequestForm initial={initial} requestId={r.id} />
+      <Link href={`/requests/${r.id}`} className="text-sm text-slate-500 hover:text-slate-900">{t("backToRequest")}</Link>
+      <h1 className="mb-6 mt-2 text-3xl font-black tracking-tight">{t("editTitle")}</h1>
+      <RequestForm initial={initial} requestId={r.id} maxItems={r.origin === "BOM" ? MAX_BOM_REQUEST_ITEMS : MAX_ITEMS} />
     </div>
   );
 }
